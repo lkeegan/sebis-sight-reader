@@ -95,6 +95,9 @@ body {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(10px, 1.6vw, 16px);
   grid-column: 1 / -1;
+  /* Use the available width (e.g. portrait iPad) instead of shrink-wrapping small buttons. */
+  width: min(100%, 1000px);
+  justify-self: center;
 }
 
 .signature-toggle {
@@ -125,6 +128,11 @@ body {
   place-items: center;
   text-align: center;
   gap: 18px;
+}
+
+/* Full width (contents stay centred), so the clef row can grow to the available width. */
+.flow-step.clef-step {
+  justify-self: stretch;
 }
 
 .flow-title {
@@ -191,8 +199,8 @@ body {
   background: white;
   border: 2px solid rgba(28, 27, 31, 0.15);
   border-radius: 18px;
-  width: clamp(126px, 18vw, 180px);
-  height: clamp(63px, 9vw, 90px);
+  width: 100%;
+  aspect-ratio: 2 / 1;
   font-size: clamp(1.65rem, 3.6vw, 2.7rem);
   font-weight: 700;
   color: var(--ink);
@@ -327,6 +335,22 @@ button.ghost {
   font-size: 0.95rem;
   color: var(--muted);
   grid-column: 1 / -1;
+}
+
+/* Session view: the staff takes all spare height (the staff is centred in it); the
+   progress bar and header keep their natural height in portrait and landscape alike. */
+.app.in-session {
+  display: flex;
+  flex-direction: column;
+}
+
+.app.in-session > .hero,
+.app.in-session > .session-bar {
+  flex: none;
+}
+
+.app.in-session > .stage {
+  flex: 1 1 0;
 }
 
 .stage {

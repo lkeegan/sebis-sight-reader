@@ -44,6 +44,7 @@ const dom = {
   micFallback: document.getElementById("mic-fallback") as HTMLButtonElement | null,
   confettiCanvas: document.getElementById("confetti-canvas") as HTMLCanvasElement | null,
   endScreen: document.getElementById("end-screen") as HTMLElement | null,
+  app: document.querySelector(".app") as HTMLElement | null,
   redo: document.getElementById("redo-session") as HTMLButtonElement | null,
   playNote: document.getElementById("play-note") as HTMLButtonElement | null,
   restart: document.getElementById("restart-flow") as HTMLButtonElement | null,
@@ -388,6 +389,7 @@ function setFlow(step: FlowStep) {
   dom.stepKey?.classList.toggle("active", step === "key");
   dom.stepLevel?.classList.toggle("active", step === "level");
   const inSession = step === "session";
+  dom.app?.classList.toggle("in-session", inSession);
   setHidden(dom.stage, !inSession);
   setHidden(dom.sessionBar, !inSession);
   setHidden(dom.status, !inSession);

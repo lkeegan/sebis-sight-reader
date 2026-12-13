@@ -6,10 +6,11 @@ export type ClefId = "treble" | "bass" | "alto" | "tenor";
 /**
  * Makes the app deterministic for UI tests:
  * - Math.random is replaced by a seeded PRNG so the target note is always the same.
- * - getUserMedia rejects, so no audio loop runs and the UI shows the "enable microphone" state.
+ * - getUserMedia rejects by default (no audio loop, "enable microphone" state), or with
+ *   mic = "silent" returns a silent stream so the app runs as if the microphone were allowed.
  */
-export async function prepareDeterministicApp(page: Page, seed = 1234) {
-  await page.addInitScript((initialSeed: number) => {
+export async function prepareDeterministicApp(page: Page, seed = 1234, mic: "denied" | "silent" = "denied") {
+  await page.addInitScript(({ initialSeed, micMode }: { initialSeed: number; micMode: string }) => {
     let state = initialSeed >>> 0;
     Math.random = () => {
       // mulberry32
@@ -19,14 +20,18 @@ export async function prepareDeterministicApp(page: Page, seed = 1234) {
       t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
-    if (navigator.mediaDevices) {
-      navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("blocked in tests", "NotAllowedError"));
-    }
-  }, seed);
+    const mediaDevices = navigator.mediaDevices ?? ({} as MediaDevices);
+    if (!navigator.mediaDevices) Object.defineProperty(navigator, "mediaDevices", { value: mediaDevices });
+    mediaDevices.getUserMedia =
+      micMode === "silent"
+        ? // A working but silent microphone: the app starts listening, as on a real device.
+          async () => new AudioContext().createMediaStreamDestination().stream
+        : () => Promise.reject(new DOMException("blocked in tests", "NotAllowedError"));
+  }, { initialSeed: seed, micMode: mic });
 }
 
-export async function openApp(page: Page) {
-  await prepareDeterministicApp(page);
+export async function openApp(page: Page, { mic = "denied" }: { mic?: "denied" | "silent" } = {}) {
+  await prepareDeterministicApp(page, 1234, mic);
   await page.goto("./");
   await page.evaluate(() => document.fonts.load('72px "Noto Music"', "𝄞𝄢𝄡♯♭"));
 }

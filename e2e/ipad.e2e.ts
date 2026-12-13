@@ -80,6 +80,10 @@ test.describe("everything fits on screen", () => {
       page.locator(".clef-step .flow-title"),
       ...["treble", "bass", "alto", "tenor"].map((c) => page.locator(`#clef-${c}`)),
     ]);
+    // The clef buttons should use the available width rather than being small and centred.
+    const row = (await page.locator(".clef-toggle").boundingBox())!;
+    const viewportWidth = page.viewportSize()!.width;
+    expect(row.width).toBeGreaterThanOrEqual(Math.min(viewportWidth * 0.75, 990));
   });
 
   test("key signature screen", async ({ page }, testInfo) => {
@@ -111,6 +115,20 @@ test.describe("everything fits on screen", () => {
       page.locator("#progress-label"),
       page.locator(".progress-track"),
     ]);
+  });
+
+  test("session screen while listening: staff fills the height, progress bar stays small", async ({ page }, testInfo) => {
+    await openApp(page, { mic: "silent" });
+    await startSession(page, "treble");
+    await expect(page.locator("#status")).toHaveText(/Listening/);
+    await waitForCanvasSettled(page);
+    await attachScreenshot(page, testInfo, "session-listening");
+    await expectFullyVisible([page.locator("#staff"), page.locator("#play-note"), page.locator("#restart-flow"), page.locator(".progress-track")]);
+    const viewportHeight = page.viewportSize()!.height;
+    const bar = (await page.locator("#session-bar").boundingBox())!;
+    const stage = (await page.locator(".stage").boundingBox())!;
+    expect(bar.height, "progress bar height").toBeLessThan(110);
+    expect(stage.height, "staff panel height").toBeGreaterThan(viewportHeight * 0.7);
   });
 
   test("session screen with microphone prompt", async ({ page }) => {
