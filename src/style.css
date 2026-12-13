@@ -461,10 +461,12 @@ canvas {
   position: fixed;
   inset: 0;
   display: none;
-  place-items: center;
+  padding: 12px;
   background: transparent;
   z-index: 45;
-  overflow: hidden;
+  /* Fallback for very short screens: let the card scroll rather than hide the button. */
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .end-overlay.show {
@@ -474,6 +476,10 @@ canvas {
 .end-content {
   position: relative;
   z-index: 2;
+  /* margin: auto centres the card but, unlike place-items: center, keeps its top reachable
+     when it is taller than the viewport. */
+  margin: auto;
+  max-width: 100%;
   display: grid;
   gap: 18px;
   text-align: center;
@@ -490,7 +496,10 @@ canvas {
 }
 
 .end-monkey {
-  width: clamp(220px, 42vw, 520px);
+  /* The image is square: cap it by the *visible* height too, leaving room for the text,
+     stars, stats, button and padding (~520px), so the card fits in landscape on tablets. */
+  width: clamp(120px, min(42vw, 100vh - 520px), 520px);
+  width: clamp(120px, min(42vw, 100dvh - 520px), 520px);
   filter: drop-shadow(0 18px 22px rgba(0, 0, 0, 0.25));
   animation: monkey-bounce 3s ease-in-out;
 }
