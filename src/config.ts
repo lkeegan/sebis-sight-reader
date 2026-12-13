@@ -9,7 +9,15 @@ export interface ClefDefinition {
   name: string;
   symbol: string;
   baseNote: { letterIndex: number; octave: number };
+  /** Staff index of the line the clef designates (G line, F line, C line). */
   symbolIndex: number;
+  /**
+   * Where the glyph's alphabetic baseline sits relative to that line, in lineGap units
+   * (positive = up). Equals minus the height of the glyph's reference point above its
+   * baseline in the font (Noto Music: 250 font units = 1 staff space at fontSize = 4 * lineGap).
+   * The clef is drawn with textBaseline "alphabetic" because "middle" depends on how each
+   * browser interprets the font's ascent/descent metrics, which differs between engines.
+   */
   symbolOffset: number;
 }
 
@@ -40,29 +48,29 @@ export const CLEFS: { treble: ClefDefinition; bass: ClefDefinition; alto: ClefDe
     name: "Treble",
     symbol: "𝄞",
     baseNote: { letterIndex: 2, octave: 4 }, // E4 on the bottom line.
-    symbolIndex: 2,
-    symbolOffset: 0.1,
+    symbolIndex: 2, // G line (2nd line).
+    symbolOffset: -1.0, // Noto Music: G-curl centre is 250 units (1 staff space) above the baseline.
   },
   bass: {
     name: "Bass",
     symbol: "𝄢",
     baseNote: { letterIndex: 4, octave: 2 }, // G2 on the bottom line.
-    symbolIndex: 3,
-    symbolOffset: 0.0,
+    symbolIndex: 6, // F line (4th line).
+    symbolOffset: -2.58, // Noto Music: gap between the dots is at 644 units above the baseline.
   },
   alto: {
     name: "Alto",
     symbol: "𝄡",
     baseNote: { letterIndex: 3, octave: 3 }, // F3 on the bottom line.
-    symbolIndex: 2, // Middle line = C4.
-    symbolOffset: 0.1,
+    symbolIndex: 4, // Middle line = C4.
+    symbolOffset: -2.0, // Noto Music: C-clef centre is 500 units (2 staff spaces) above the baseline.
   },
   tenor: {
     name: "Tenor",
     symbol: "𝄡",
     baseNote: { letterIndex: 1, octave: 3 }, // D3 on the bottom line.
-    symbolIndex: 4, // 4th line = C4.
-    symbolOffset: 0.1,
+    symbolIndex: 6, // 4th line = C4.
+    symbolOffset: -2.0, // Noto Music: C-clef centre is 500 units (2 staff spaces) above the baseline.
   },
 };
 

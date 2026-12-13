@@ -715,8 +715,11 @@ if (isStandalonePwa) {
   startListening();
 }
 
-if (document.fonts?.ready) {
-  document.fonts.ready.then(() => {
+if (document.fonts) {
+  // The canvas only uses Noto Music, which `fonts.ready` alone does not wait for if nothing
+  // has requested it yet. Load it explicitly so the staff is redrawn with the real glyphs
+  // rather than a system fallback whose shapes and metrics differ.
+  Promise.allSettled([document.fonts.load('72px "Noto Music"', "𝄞𝄢𝄡♯♭"), document.fonts.ready]).then(() => {
     resizeCanvas();
   });
 }

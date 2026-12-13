@@ -281,13 +281,15 @@ export function createStaffRenderer({
     }
 
     const clefX = staff.left - clefStyle.lineExtension + 12;
-    const clefFontSize = 72;
+    // Noto Music's em square spans exactly one staff (4 line gaps).
+    const clefFontSize = staff.lineGap * 4;
     ctx.font = `${clefFontSize}px "Noto Music", serif`;
     ctx.fillStyle = "#1c1b1f";
-    const targetY = staffYForIndex(clef.symbolIndex) - staff.lineGap * clef.symbolOffset;
-    ctx.textBaseline = "middle";
-    ctx.fillText(clef.symbol, clefX, targetY);
+    // Always use the alphabetic baseline: it is the glyph origin and is identical in every
+    // engine. "middle"/"top" derive from font metrics and moved by ~1 line between browsers.
+    const baselineY = staffYForIndex(clef.symbolIndex) - staff.lineGap * clef.symbolOffset;
     ctx.textBaseline = "alphabetic";
+    ctx.fillText(clef.symbol, clefX, baselineY);
 
     drawKeySignature(clef, keySignature);
 

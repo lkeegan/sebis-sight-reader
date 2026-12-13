@@ -1,4 +1,4 @@
-const CACHE_NAME = "sebis-sight-reader-v1";
+const CACHE_NAME = "sebis-sight-reader-v2";
 const BASE_URL = new URL("./", self.registration.scope).pathname;
 const OFFLINE_URLS = [`${BASE_URL}`, `${BASE_URL}index.html`, `${BASE_URL}manifest.webmanifest`];
 
@@ -17,17 +17,32 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+const putInCache = (request, response) => {
+  if (!response || response.status !== 200 || response.type !== "basic") return;
+  const responseClone = response.clone();
+  caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
+};
+
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  // Pages: network first so new deploys (new hashed asset URLs) are picked up; cache when offline.
+  if (event.request.mode === "navigate") {
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          putInCache(event.request, response);
+          return response;
+        })
+        .catch(() => caches.match(event.request).then((cached) => cached || caches.match(`${BASE_URL}index.html`))),
+    );
+    return;
+  }
+  // Everything else (hashed assets, fonts, images): cache first.
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
       return fetch(event.request).then((response) => {
-        if (!response || response.status !== 200 || response.type !== "basic") {
-          return response;
-        }
-        const responseClone = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone));
+        putInCache(event.request, response);
         return response;
       });
     }),
