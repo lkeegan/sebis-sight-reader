@@ -14,11 +14,12 @@ Music sight-reading trainer PWA. Users pick a clef, key signature, and level, th
 - `pnpm dev` — Dev server
 - `pnpm build` — Production build
 - `pnpm typecheck` — TypeScript type checking
-- `pnpm test` — Run tests (Vitest)
+- `pnpm test` — Run unit tests (Vitest)
+- `pnpm test:e2e` — Run iPad/desktop UI tests (Playwright; `pnpm test:e2e:ipad` for iPad projects only, `pnpm test:e2e:report` to view screenshots)
 
 ## Architecture
 
-- **src/config.ts** — Clef definitions, key signature positions, audio config. Each clef has a `baseNote` (bottom staff line), `symbolIndex` (which staff line the clef symbol sits on), and `symbolOffset` (fine-tuning for glyph rendering).
+- **src/config.ts** — Clef definitions, key signature positions, audio config. Each clef has a `baseNote` (bottom staff line), `symbolIndex` (the staff line the clef designates: G/F/C line), and `symbolOffset` (where the glyph's alphabetic baseline sits relative to that line, in lineGap units, taken from the Noto Music outlines: 250 font units = 1 staff space).
 - **src/note-utils.ts** — Note math: staff index ↔ note name conversion, MIDI, frequency, key signature logic. Uses German notation (H = B natural, B = Bb). `ClefName` type must match clefs in config.
 - **src/staff-renderer.ts** — Canvas drawing. `StaffRendererConfig` type must list all clefs and key signature position keys explicitly.
 - **src/main.ts** — App entry point, DOM wiring, game loop. Every new UI control needs: DOM ref, click handler, state in `setClef()`/`setKeySignature()`/`setLevel()`, and flow advancement.
@@ -33,7 +34,16 @@ Tests live in `tests/` and use Vitest. All tests are pure unit tests against `sr
 - **levels.test.ts** — Note pool generation: verifies correct ranges and accidentals per clef/level
 - **session-state.test.ts** — Session flow: input locking, session ending
 
-To add tests: create or extend a file in `tests/`, import from `src/`, use `describe`/`it`/`expect` from Vitest. Tests should cover note-utils functions (staff index mapping, note pools, key signature math) — these are the most logic-dense and easy to test without mocking.
+### UI tests (Playwright)
+
+`e2e/*.e2e.ts`, config in `playwright.config.ts`. Projects: `ipad-portrait`, `ipad-landscape`, `ipad-mini`, `ipad-mini-landscape` (WebKit with iPad viewport/DPR/touch emulated) and `desktop-chrome`. The webServer builds to `.e2e-dist/` and serves it with `vite preview`. `e2e/helpers.ts` seeds `Math.random`, rejects `getUserMedia`, and measures the clef position from a screenshot of the staff canvas.
+
+- **clef placement** — each clef's glyph extents vs the staff lines (catches a clef one line off)
+- **everything fits on screen** — every button on each screen (clef, key, level, session, "Well done") is fully inside the viewport, in portrait and landscape. Screenshots of each screen are attached to the HTML report.
+
+Playwright WebKit is not iOS Safari (no iOS font stack), so check a real iPad for font-metric issues. On Linux without root, WebKit needs `libmanette-0.2-0` and `libhidapi-hidraw0` (`sudo pnpm exec playwright install-deps webkit`).
+
+To add unit tests: create or extend a file in `tests/`, import from `src/`, use `describe`/`it`/`expect` from Vitest. Tests should cover note-utils functions (staff index mapping, note pools, key signature math) — these are the most logic-dense and easy to test without mocking.
 
 ## Adding a New Clef
 
@@ -53,4 +63,5 @@ The `KeySignatureKey` type and `KEY_SIGNATURES` map in note-utils.ts already def
 - German note naming: H = B natural, B = Bb throughout the codebase
 - Staff indices: 0 = bottom line, +2 per line, +1 per space. Lines at 0,2,4,6,8.
 - Key signature positions are staff indices where accidental symbols are drawn — they must map to the correct note letter for each clef's `baseNote`
-- `symbolOffset` is in lineGap units (positive = shift up on canvas)
+- `symbolOffset` is in lineGap units (positive = shift up on canvas). Clefs are drawn with `textBaseline = "alphabetic"`: never use `middle`/`top`, whose position depends on how each browser reads the font metrics (it moved the clefs by a line on iPad)
+- Size layouts to the visible viewport (`dvh`): on landscape iPads, anything sized only by `vw` can push buttons off the bottom of the screen

@@ -8,12 +8,18 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "playwright test",
+    "test:e2e:ipad": "playwright test --project='ipad-*'",
+    "test:e2e:report": "playwright show-report"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@types/canvas-confetti": "^1.6.4",
+    "@types/pngjs": "^6.0.5",
     "canvas-confetti": "^1.9.3",
     "pitchy": "^4.1.0",
+    "pngjs": "^7.0.0",
     "typescript": "^5.7.3",
     "vite": "^5.4.10",
     "vitest": "^2.1.9"
