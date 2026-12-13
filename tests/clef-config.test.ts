@@ -3,7 +3,6 @@ import { CLEFS, KEY_SIGNATURE_POSITIONS } from "../src/config";
 import {
   staffIndexToNoteName,
   noteNameToStaffIndex,
-  getBaseRangeForClef,
 } from "../src/note-utils";
 
 const SHARP_ORDER = ["F", "C", "G", "D", "A", "E", "H"];
@@ -60,32 +59,6 @@ describe("noteNameToStaffIndex with different base notes", () => {
         expect(index).toBe(i);
       }
     }
-  });
-});
-
-describe("getBaseRangeForClef", () => {
-  it("treble range is C4 to A5", () => {
-    const range = getBaseRangeForClef("treble", CLEFS.treble.baseNote);
-    expect(staffIndexToNoteName(range.minIndex, CLEFS.treble.baseNote)).toBe("C4");
-    expect(staffIndexToNoteName(range.maxIndex, CLEFS.treble.baseNote)).toBe("A5");
-  });
-
-  it("bass range is E3 to C4", () => {
-    const range = getBaseRangeForClef("bass", CLEFS.bass.baseNote);
-    expect(staffIndexToNoteName(range.minIndex, CLEFS.bass.baseNote)).toBe("E3");
-    expect(staffIndexToNoteName(range.maxIndex, CLEFS.bass.baseNote)).toBe("C4");
-  });
-
-  it("alto range is D3 to H4", () => {
-    const range = getBaseRangeForClef("alto", CLEFS.alto.baseNote);
-    expect(staffIndexToNoteName(range.minIndex, CLEFS.alto.baseNote)).toBe("D3");
-    expect(staffIndexToNoteName(range.maxIndex, CLEFS.alto.baseNote)).toBe("H4");
-  });
-
-  it("tenor range is H2 to G4", () => {
-    const range = getBaseRangeForClef("tenor", CLEFS.tenor.baseNote);
-    expect(staffIndexToNoteName(range.minIndex, CLEFS.tenor.baseNote)).toBe("H2");
-    expect(staffIndexToNoteName(range.maxIndex, CLEFS.tenor.baseNote)).toBe("G4");
   });
 });
 

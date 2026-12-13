@@ -35,6 +35,9 @@ describe("pitch tracker", () => {
     [329.63, "E4"],
     [110, "A2"],
     [880, "A5"],
+    // The extremes of level 4: bass A1 and treble E6.
+    [55, "A1"],
+    [1318.51, "E6"],
   ])("detects %f Hz as %s", (frequency, name) => {
     expect(holdTone(tone(frequency), 400)?.name).toBe(name);
   });

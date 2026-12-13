@@ -44,13 +44,15 @@ export const KEY_SIGNATURES: Record<KeySignatureKey, { type: "natural" | "sharp"
   flat5: { type: "flat", count: 5 },
 };
 
-/** Lowest and highest note of the level 1–2 range for each clef. */
-const CLEF_RANGES: Record<ClefName, [string, string]> = {
-  treble: ["C4", "A5"],
+/** Level 1: six notes around middle C (lowest and highest) for each clef. */
+const LEVEL_1_RANGES: Record<ClefName, [string, string]> = {
+  treble: ["C4", "A4"],
   bass: ["E3", "C4"],
-  alto: ["D3", "H4"],
-  tenor: ["H2", "G4"],
+  alto: ["A3", "F4"],
+  tenor: ["G3", "E4"],
 };
+const TOP_LINE = 8;
+const MAX_LEVEL = 4;
 
 /** Splits e.g. "C#4" / "Bb3" / "H-1" into letter, accidental and octave. */
 export function parseNoteName(name: string) {
@@ -79,20 +81,23 @@ function requireStaffIndex(name: string, baseNote: BaseNote) {
   return index;
 }
 
-export function getBaseRangeForClef(clefName: ClefName, baseNote: BaseNote) {
-  const [lowest, highest] = CLEF_RANGES[clefName];
-  return { minIndex: requireStaffIndex(lowest, baseNote), maxIndex: requireStaffIndex(highest, baseNote) };
-}
-
+/**
+ * Staff indices of the lowest and highest note of a level. Level 1: six notes around middle C;
+ * from level 2 on, the whole staff plus one more ledger line each way per level, up to notes
+ * on the third ledger line below and above the staff at level 4.
+ */
 export function getRangeForLevel(clefName: ClefName, baseNote: BaseNote, level: number) {
-  const base = getBaseRangeForClef(clefName, baseNote);
-  // Levels 3+ add an octave of ledger-line notes above and below.
-  return level >= 3 ? { minIndex: base.minIndex - 7, maxIndex: base.maxIndex + 7 } : base;
+  if (level <= 1) {
+    const [lowest, highest] = LEVEL_1_RANGES[clefName];
+    return { minIndex: requireStaffIndex(lowest, baseNote), maxIndex: requireStaffIndex(highest, baseNote) };
+  }
+  const ledgerLines = Math.min(level, MAX_LEVEL) - 1;
+  return { minIndex: -2 * ledgerLines, maxIndex: TOP_LINE + 2 * ledgerLines };
 }
 
 /**
- * The notes a session picks from. Level 1: naturals; level 2: plus sharps and flats; level 3:
- * an octave more range each way; level 4: plus double sharps/flats. Accidentals are written as
+ * The notes a session picks from (range: see getRangeForLevel). Level 1: naturals; levels 2–3:
+ * plus sharps and flats; level 4: plus double sharps/flats. Accidentals are written as
  * they would be in the given key: where the key signature already alters a letter, the
  * accidental it implies is never written again, and the natural sign takes its place.
  */

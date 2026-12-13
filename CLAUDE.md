@@ -20,7 +20,7 @@ Music sight-reading trainer PWA. Users pick a clef, key signature, and level, th
 ## Architecture
 
 - **src/config.ts** — Clef definitions (`CLEFS: Record<ClefName, ClefDefinition>`), key signature positions, audio config. Each clef has an `id`, a `baseNote` (bottom staff line), `symbolIndex` (the staff line the clef designates: G/F/C line), and `symbolOffset` (where the glyph's alphabetic baseline sits relative to that line, in lineGap units, taken from the Noto Music outlines: 250 font units = 1 staff space).
-- **src/note-utils.ts** — Note math: staff index ↔ note name conversion, MIDI, frequency, key signature logic, note pools per level (`CLEF_RANGES`). Uses German notation (H = B natural, B = Bb). All note-name parsing goes through `parseNoteName()`.
+- **src/note-utils.ts** — Note math: staff index ↔ note name conversion, MIDI, frequency, key signature logic, note ranges and pools per level (`getRangeForLevel`, `LEVEL_1_RANGES`). Uses German notation (H = B natural, B = Bb). All note-name parsing goes through `parseNoteName()`.
 - **src/pitch.ts** — `createPitchTracker()`: pitchy pitch estimate → octave correction → median smoothing → note reported once held for `minHoldMs`.
 - **src/staff-renderer.ts** — Canvas drawing of staff, clef, key signature, target and detected notes.
 - **src/main.ts** — App entry point, DOM wiring, game loop. Sessions can only start once the microphone is listening (`setMicState()` disables the clef buttons and shows the "Enable microphone" button and a hint until then). The setup buttons are data-driven: `clefButtons` (from `CLEFS`, ids `clef-<id>`), `keyButtons` and `levelButtons` tables pair each button with its value. Notes are only scored while `currentStep === "session"`.
@@ -52,7 +52,7 @@ To add unit tests: create or extend a file in `tests/`, import from `src/`, use 
 ## Adding a New Clef
 
 1. **config.ts**: Add to the `ClefName` union, `CLEFS` (with `id`, `baseNote`, `symbolIndex`, `symbolOffset`) and `KEY_SIGNATURE_POSITIONS` — the `Record<ClefName, …>` types make the compiler list anything missing
-2. **note-utils.ts**: Add its level 1–2 note range to `CLEF_RANGES`
+2. **note-utils.ts**: Add its six level-1 notes to `LEVEL_1_RANGES` (levels 2–4 are staff positions, the same for every clef)
 3. **index.html**: Add `<button id="clef-<id>" class="clef-btn clef-with-staff">` in `.clef-toggle` (main.ts fills in the SVG icon and click handler)
 4. **style.css**: Update `.clef-toggle` grid column count
 

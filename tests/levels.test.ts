@@ -6,7 +6,6 @@ import {
   getRangeForLevel,
   noteNameToStaffIndex,
   staffIndexToNoteName,
-  STAFF_BASE_NOTE,
 } from "../src/note-utils";
 
 const trebleBase = { letterIndex: 2, octave: 4 };
@@ -14,144 +13,80 @@ const bassBase = { letterIndex: 4, octave: 2 };
 const altoBase = { letterIndex: 3, octave: 3 };
 const tenorBase = { letterIndex: 1, octave: 3 };
 
+const bases = { treble: trebleBase, bass: bassBase, alto: altoBase, tenor: tenorBase };
+const rangeNames = (clef: keyof typeof bases, level: number) => {
+  const { minIndex, maxIndex } = getRangeForLevel(clef, bases[clef], level);
+  return [staffIndexToNoteName(minIndex, bases[clef]), staffIndexToNoteName(maxIndex, bases[clef])];
+};
+
+describe("level ranges", () => {
+  it("level 1 is six notes around middle C", () => {
+    expect(rangeNames("treble", 1)).toEqual(["C4", "A4"]);
+    expect(rangeNames("bass", 1)).toEqual(["E3", "C4"]);
+    expect(rangeNames("alto", 1)).toEqual(["A3", "F4"]);
+    expect(rangeNames("tenor", 1)).toEqual(["G3", "E4"]);
+    for (const clef of Object.keys(bases) as (keyof typeof bases)[]) {
+      const { minIndex, maxIndex } = getRangeForLevel(clef, bases[clef], 1);
+      expect(maxIndex - minIndex + 1).toBe(6);
+    }
+  });
+
+  it("levels 2–4 cover the staff plus 1, 2 and 3 ledger lines each way", () => {
+    for (const clef of Object.keys(bases) as (keyof typeof bases)[]) {
+      expect(getRangeForLevel(clef, bases[clef], 2)).toEqual({ minIndex: -2, maxIndex: 10 });
+      expect(getRangeForLevel(clef, bases[clef], 3)).toEqual({ minIndex: -4, maxIndex: 12 });
+      expect(getRangeForLevel(clef, bases[clef], 4)).toEqual({ minIndex: -6, maxIndex: 14 });
+    }
+    expect(rangeNames("treble", 4)).toEqual(["F3", "E6"]);
+    expect(rangeNames("bass", 4)).toEqual(["A1", "G4"]);
+  });
+
+  it("each level's range contains the previous one", () => {
+    for (const clef of Object.keys(bases) as (keyof typeof bases)[]) {
+      for (let level = 2; level <= 4; level++) {
+        const previous = getRangeForLevel(clef, bases[clef], level - 1);
+        const range = getRangeForLevel(clef, bases[clef], level);
+        expect(range.minIndex).toBeLessThanOrEqual(previous.minIndex);
+        expect(range.maxIndex).toBeGreaterThanOrEqual(previous.maxIndex);
+      }
+    }
+  });
+});
+
 describe("level note pools", () => {
-  it("treble level 1 is C4 to A5, naturals only", () => {
+  it("level 1 is naturals only", () => {
     const pool = buildNotePoolForLevel("treble", trebleBase, 1);
-    const names = new Set(pool.map((note) => note.name));
-    expect(names.has("C4")).toBe(true);
-    expect(names.has("A5")).toBe(true);
-    expect(names.has("B3")).toBe(false);
-    expect(names.has("C6")).toBe(false);
-    expect(names.has("C#4")).toBe(false);
-    expect(names.has("Db4")).toBe(false);
+    expect(pool.map((n) => n.name)).toEqual(["C4", "D4", "E4", "F4", "G4", "A4"]);
+    expect(pool.every((n) => !n.accidental)).toBe(true);
   });
 
-  it("treble level 2 adds accidentals but keeps the same range", () => {
-    const pool = buildNotePoolForLevel("treble", trebleBase, 2);
-    const names = new Set(pool.map((note) => note.name));
-    expect(names.has("C4")).toBe(true);
-    expect(names.has("A5")).toBe(true);
-    expect(names.has("C#4")).toBe(true);
-    expect(names.has("Db4")).toBe(true);
-    expect(names.has("C6")).toBe(false);
+  it("levels 2 and 3 add sharps and flats", () => {
+    for (const level of [2, 3]) {
+      const names = new Set(buildNotePoolForLevel("bass", bassBase, level).map((n) => n.name));
+      expect(names.has("F#3")).toBe(true);
+      expect(names.has("Gb3")).toBe(true);
+      expect(names.has("F##3")).toBe(false);
+    }
   });
 
-  it("treble level 3 expands one octave and includes accidentals", () => {
-    const range = getRangeForLevel("treble", trebleBase, 3);
-    const pool = buildNotePoolForLevel("treble", trebleBase, 3);
-    const names = new Set(pool.map((note) => note.name));
-    const minName = staffIndexToNoteName(range.minIndex, trebleBase);
-    const maxName = staffIndexToNoteName(range.maxIndex, trebleBase);
-    expect(names.has(minName)).toBe(true);
-    expect(names.has(maxName)).toBe(true);
-    expect(names.has("C#4")).toBe(true);
-  });
-
-  it("treble level 4 includes double accidentals in the same range as level 3", () => {
-    const pool = buildNotePoolForLevel("treble", trebleBase, 4);
-    const names = new Set(pool.map((note) => note.name));
+  it("level 4 adds double sharps and flats", () => {
+    const names = new Set(buildNotePoolForLevel("alto", altoBase, 4).map((n) => n.name));
     expect(names.has("C##4")).toBe(true);
     expect(names.has("Dbb4")).toBe(true);
-    const range3 = getRangeForLevel("treble", trebleBase, 3);
-    const range4 = getRangeForLevel("treble", trebleBase, 4);
-    expect(range4).toEqual(range3);
+    expect(names.has("Bbb4")).toBe(true); // H double flat
   });
 
-  it("bass level 1 is E3 to C4, naturals only", () => {
-    const pool = buildNotePoolForLevel("bass", bassBase, 1);
-    const names = new Set(pool.map((note) => note.name));
-    expect(names.has("E3")).toBe(true);
-    expect(names.has("C4")).toBe(true);
-    expect(names.has("D3")).toBe(false);
-    expect(names.has("C#4")).toBe(false);
-  });
-
-  it("bass level 2 adds accidentals within the same range", () => {
-    const pool = buildNotePoolForLevel("bass", bassBase, 2);
-    const names = new Set(pool.map((note) => note.name));
-    expect(names.has("E3")).toBe(true);
-    expect(names.has("C4")).toBe(true);
-    expect(names.has("F#3")).toBe(true);
-    expect(names.has("Gb3")).toBe(true);
-    expect(names.has("D3")).toBe(false);
-  });
-
-  it("bass level 3 expands one octave and includes accidentals", () => {
-    const range = getRangeForLevel("bass", bassBase, 3);
-    const pool = buildNotePoolForLevel("bass", bassBase, 3);
-    const names = new Set(pool.map((note) => note.name));
-    const minName = staffIndexToNoteName(range.minIndex, bassBase);
-    const maxName = staffIndexToNoteName(range.maxIndex, bassBase);
-    expect(names.has(minName)).toBe(true);
-    expect(names.has(maxName)).toBe(true);
-    expect(names.has("Bb3")).toBe(true);
-  });
-
-  it("bass level 4 includes double accidentals in the same range as level 3", () => {
-    const pool = buildNotePoolForLevel("bass", bassBase, 4);
-    const names = new Set(pool.map((note) => note.name));
-    expect(names.has("F##3")).toBe(true);
-    expect(names.has("Ebb3")).toBe(true);
-  });
-
-  it("alto level 1 is D3 to H4, naturals only", () => {
-    const pool = buildNotePoolForLevel("alto", altoBase, 1);
-    const names = new Set(pool.map((note) => note.name));
-    expect(names.has("D3")).toBe(true);
-    expect(names.has("H4")).toBe(true);
-    expect(names.has("C3")).toBe(false);
-    expect(names.has("C5")).toBe(false);
-    expect(names.has("D#3")).toBe(false);
-  });
-
-  it("alto level 2 adds accidentals within the same range", () => {
-    const pool = buildNotePoolForLevel("alto", altoBase, 2);
-    const names = new Set(pool.map((note) => note.name));
-    expect(names.has("D3")).toBe(true);
-    expect(names.has("H4")).toBe(true);
-    expect(names.has("F#3")).toBe(true);
-    expect(names.has("Gb3")).toBe(true);
-    expect(names.has("C3")).toBe(false);
-  });
-
-  it("alto level 3 expands one octave and includes accidentals", () => {
-    const range = getRangeForLevel("alto", altoBase, 3);
-    const pool = buildNotePoolForLevel("alto", altoBase, 3);
-    const names = new Set(pool.map((note) => note.name));
-    const minName = staffIndexToNoteName(range.minIndex, altoBase);
-    const maxName = staffIndexToNoteName(range.maxIndex, altoBase);
-    expect(names.has(minName)).toBe(true);
-    expect(names.has(maxName)).toBe(true);
-  });
-
-  it("tenor level 1 is H2 to G4, naturals only", () => {
-    const pool = buildNotePoolForLevel("tenor", tenorBase, 1);
-    const names = new Set(pool.map((note) => note.name));
-    expect(names.has("H2")).toBe(true);
-    expect(names.has("G4")).toBe(true);
-    expect(names.has("A2")).toBe(false);
-    expect(names.has("A4")).toBe(false);
-    expect(names.has("C#3")).toBe(false);
-  });
-
-  it("tenor level 2 adds accidentals within the same range", () => {
-    const pool = buildNotePoolForLevel("tenor", tenorBase, 2);
-    const names = new Set(pool.map((note) => note.name));
-    expect(names.has("H2")).toBe(true);
-    expect(names.has("G4")).toBe(true);
-    expect(names.has("F#3")).toBe(true);
-    expect(names.has("Gb3")).toBe(true);
-    expect(names.has("A2")).toBe(false);
-  });
-
-  it("tenor level 3 expands one octave and includes accidentals", () => {
-    const range = getRangeForLevel("tenor", tenorBase, 3);
-    const pool = buildNotePoolForLevel("tenor", tenorBase, 3);
-    const names = new Set(pool.map((note) => note.name));
-    const minName = staffIndexToNoteName(range.minIndex, tenorBase);
-    const maxName = staffIndexToNoteName(range.maxIndex, tenorBase);
-    expect(names.has(minName)).toBe(true);
-    expect(names.has(maxName)).toBe(true);
+  it("every note of a level lies within its range", () => {
+    for (const clef of Object.keys(bases) as (keyof typeof bases)[]) {
+      for (let level = 1; level <= 4; level++) {
+        const { minIndex, maxIndex } = getRangeForLevel(clef, bases[clef], level);
+        for (const note of buildNotePoolForLevel(clef, bases[clef], level)) {
+          expect(note.staffIndex).toBeGreaterThanOrEqual(minIndex);
+          expect(note.staffIndex).toBeLessThanOrEqual(maxIndex);
+          expect(noteNameToStaffIndex(note.name, bases[clef])).toBe(note.staffIndex);
+        }
+      }
+    }
   });
 });
 
