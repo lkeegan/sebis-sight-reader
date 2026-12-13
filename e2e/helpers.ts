@@ -80,18 +80,44 @@ export async function measureClef(page: Page): Promise<ClefMeasurement> {
   return result!;
 }
 
-function analyseStaff({ width, height, data }: { width: number; height: number; data: Uint8Array }): ClefMeasurement {
-  const dark = (x: number, y: number) => {
+interface AnalyseOptions {
+  /** Max R+G+B for a staff-line pixel (the button staff lines are light grey). */
+  lineThreshold: number;
+  /** Share of the image width a row must cover to count as a staff line. */
+  lineFraction: number;
+  /** Look for the clef only just right of where the lines start (canvas) or anywhere (icon). */
+  clefAtLineStart: boolean;
+}
+
+/** Measures the clef on a clef-picker button (light SVG staff lines, glyph centred). */
+export async function measureClefButton(page: Page, id: string): Promise<ClefMeasurement> {
+  const png = PNG.sync.read(await page.locator(`#${id}`).screenshot());
+  return analyseStaff(png, { lineThreshold: 720, lineFraction: 0.5, clefAtLineStart: false });
+}
+
+function analyseStaff(
+  { width, height, data }: { width: number; height: number; data: Uint8Array },
+  { lineThreshold, lineFraction, clefAtLineStart }: AnalyseOptions = {
+    lineThreshold: 300,
+    lineFraction: 0.4,
+    clefAtLineStart: true,
+  },
+): ClefMeasurement {
+  const sum = (x: number, y: number) => {
     const i = (y * width + x) * 4;
-    return data[i] + data[i + 1] + data[i + 2] < 300;
+    return data[i] + data[i + 1] + data[i + 2];
   };
+  const dark = (x: number, y: number) => sum(x, y) < 300;
+  const lineLike = (x: number, y: number) => sum(x, y) < lineThreshold;
 
   // Staff lines: rows where a large share of pixels is dark.
   const lineRows: number[] = [];
-  for (let y = 0; y < height; y += 1) {
+  // Skip the outermost rows, where a button's border would look like a staff line.
+  const edge = Math.ceil(height * 0.04);
+  for (let y = edge; y < height - edge; y += 1) {
     let count = 0;
-    for (let x = 0; x < width; x += 1) if (dark(x, y)) count += 1;
-    if (count > width * 0.4) lineRows.push(y);
+    for (let x = 0; x < width; x += 1) if (lineLike(x, y)) count += 1;
+    if (count > width * lineFraction) lineRows.push(y);
   }
   const groups: number[][] = [];
   for (const y of lineRows) {
@@ -108,10 +134,10 @@ function analyseStaff({ width, height, data }: { width: number; height: number; 
   // The clef sits at the left end of the staff lines.
   const midRow = Math.round(lines[2]);
   let lineStart = 0;
-  while (lineStart < width && !dark(lineStart, midRow)) lineStart += 1;
+  while (lineStart < width && !lineLike(lineStart, midRow)) lineStart += 1;
   const space = (lines[4] - lines[0]) / 4;
-  const x0 = Math.round(lineStart + space * 0.4);
-  const x1 = Math.round(lineStart + space * 3.6);
+  const x0 = clefAtLineStart ? Math.round(lineStart + space * 0.4) : 0;
+  const x1 = clefAtLineStart ? Math.round(lineStart + space * 3.6) : width;
   // Only look near the staff, so the on-canvas buttons are never mistaken for the clef.
   const y0 = Math.max(0, Math.floor(lines[0] - space * 4));
   const y1 = Math.min(height, Math.ceil(lines[4] + space * 4));

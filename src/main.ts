@@ -17,6 +17,7 @@ import { createStaffRenderer } from "./staff-renderer";
 import { recordCorrectNote } from "./session-state";
 import type { KeySignatureKey, Note } from "./note-utils";
 import { setupAppUpdates } from "./app-update";
+import { clefIconSvg } from "./clef-icon";
 
 const dom = {
   canvas: document.getElementById("staff") as HTMLCanvasElement,
@@ -709,6 +710,17 @@ dom.redo?.addEventListener("click", () => {
 });
 dom.micFallback?.addEventListener("click", startListening);
 window.addEventListener("resize", resizeCanvas);
+
+for (const [button, clef] of [
+  [dom.clefTreble, CLEFS.treble],
+  [dom.clefBass, CLEFS.bass],
+  [dom.clefAlto, CLEFS.alto],
+  [dom.clefTenor, CLEFS.tenor],
+] as const) {
+  if (!button) continue;
+  button.innerHTML = clefIconSvg(clef);
+  button.setAttribute("aria-label", `${clef.name} clef`);
+}
 
 resizeCanvas();
 setClef(CLEFS.treble);

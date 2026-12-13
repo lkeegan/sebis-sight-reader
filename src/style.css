@@ -204,43 +204,27 @@ body {
 }
 
 .clef-with-staff {
-  position: relative;
+  padding: 0;
   overflow: hidden;
 }
 
-.clef-with-staff::before {
-  content: '';
-  position: absolute;
-  left: 10%;
-  right: 10%;
-  top: 50%;
-  height: 1.5px;
-  transform: translateY(-20px);
-  background: rgba(28, 27, 31, 0.2);
-  box-shadow:
-    0 10px 0 rgba(28, 27, 31, 0.2),
-    0 20px 0 rgba(28, 27, 31, 0.2),
-    0 30px 0 rgba(28, 27, 31, 0.2),
-    0 40px 0 rgba(28, 27, 31, 0.2);
-  pointer-events: none;
+/* Staff + clef drawn as SVG from the clef config (src/clef-icon.ts). */
+.clef-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.clef-with-staff > span {
-  position: relative;
-  z-index: 1;
-  display: inline-block;
+.clef-icon text {
+  font-family: "Noto Music", serif;
+  font-weight: 400;
+  fill: currentColor;
 }
 
-#clef-treble > span {
-  transform: translateY(1px);
-}
-
-#clef-bass > span {
-  transform: translateY(-4px);
-}
-
-#clef-tenor > span {
-  transform: translateY(-10px);
+.clef-icon-staff line {
+  stroke: rgba(28, 27, 31, 0.2);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
 }
 
 .clef-btn.active {

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
-import { measureClef, openApp, showEndScreen, startSession, waitForCanvasSettled, type ClefId } from "./helpers";
+import { measureClef, measureClefButton, openApp, showEndScreen, startSession, waitForCanvasSettled, type ClefId } from "./helpers";
 
 /**
  * Expected clef glyph extents in staff indices (0 = bottom line, 8 = top line), derived from
@@ -58,6 +58,17 @@ test.describe("clef placement", () => {
       const m = await measureClef(page);
       expect(Math.abs(m.glyphTop - EXPECTED[clef].top), `top was ${m.glyphTop}`).toBeLessThan(TOLERANCE);
       expect(Math.abs(m.glyphBottom - EXPECTED[clef].bottom), `bottom was ${m.glyphBottom}`).toBeLessThan(TOLERANCE);
+    });
+  }
+});
+
+test.describe("clef picker buttons", () => {
+  for (const clef of Object.keys(EXPECTED) as ClefId[]) {
+    test(`${clef} button shows the clef on the correct lines`, async ({ page }) => {
+      const m = await measureClefButton(page, `clef-${clef}`);
+      // Same geometry as the main staff; the icon is small, so allow a little more for anti-aliasing.
+      expect(Math.abs(m.glyphTop - EXPECTED[clef].top), `top was ${m.glyphTop}`).toBeLessThan(0.6);
+      expect(Math.abs(m.glyphBottom - EXPECTED[clef].bottom), `bottom was ${m.glyphBottom}`).toBeLessThan(0.6);
     });
   }
 });

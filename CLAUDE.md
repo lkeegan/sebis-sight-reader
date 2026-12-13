@@ -24,6 +24,7 @@ Music sight-reading trainer PWA. Users pick a clef, key signature, and level, th
 - **src/staff-renderer.ts** — Canvas drawing. `StaffRendererConfig` type must list all clefs and key signature position keys explicitly.
 - **src/main.ts** — App entry point, DOM wiring, game loop. Every new UI control needs: DOM ref, click handler, state in `setClef()`/`setKeySignature()`/`setLevel()`, and flow advancement.
 - **src/session-state.ts** — Session progress tracking.
+- **src/clef-icon.ts** — SVG staff + clef for the clef picker buttons, generated from the same `CLEFS` geometry as the canvas (SVG text is placed by its alphabetic baseline, so it is metric-independent).
 - **src/app-update.ts** — Keeps installed PWAs current: registers `sw.js?v=<build id>` (`__BUILD_ID__`, defined in vite.config.js), and on start/resume compares the running bundle with the live `index.html`, reloading when they differ (deferred until back on the clef screen if a session is running). **public/sw.js** serves pages network-first and hashed assets cache-first.
 
 ## Tests
