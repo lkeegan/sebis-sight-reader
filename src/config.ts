@@ -5,10 +5,18 @@ export interface StaffLayout {
   lineGap: number;
 }
 
+export type ClefName = "treble" | "bass" | "alto" | "tenor";
+
+export interface BaseNote {
+  letterIndex: number;
+  octave: number;
+}
+
 export interface ClefDefinition {
+  id: ClefName;
   name: string;
   symbol: string;
-  baseNote: { letterIndex: number; octave: number };
+  baseNote: BaseNote;
   /** Staff index of the line the clef designates (G line, F line, C line). */
   symbolIndex: number;
   /**
@@ -43,8 +51,9 @@ export const CLEF_STYLE: { lineExtension: number } = {
   lineExtension: 40,
 };
 
-export const CLEFS: { treble: ClefDefinition; bass: ClefDefinition; alto: ClefDefinition; tenor: ClefDefinition } = {
+export const CLEFS: Record<ClefName, ClefDefinition> = {
   treble: {
+    id: "treble",
     name: "Treble",
     symbol: "𝄞",
     baseNote: { letterIndex: 2, octave: 4 }, // E4 on the bottom line.
@@ -52,6 +61,7 @@ export const CLEFS: { treble: ClefDefinition; bass: ClefDefinition; alto: ClefDe
     symbolOffset: -1.0, // Noto Music: G-curl centre is 250 units (1 staff space) above the baseline.
   },
   bass: {
+    id: "bass",
     name: "Bass",
     symbol: "𝄢",
     baseNote: { letterIndex: 4, octave: 2 }, // G2 on the bottom line.
@@ -59,6 +69,7 @@ export const CLEFS: { treble: ClefDefinition; bass: ClefDefinition; alto: ClefDe
     symbolOffset: -2.58, // Noto Music: gap between the dots is at 644 units above the baseline.
   },
   alto: {
+    id: "alto",
     name: "Alto",
     symbol: "𝄡",
     baseNote: { letterIndex: 3, octave: 3 }, // F3 on the bottom line.
@@ -66,6 +77,7 @@ export const CLEFS: { treble: ClefDefinition; bass: ClefDefinition; alto: ClefDe
     symbolOffset: -2.0, // Noto Music: C-clef centre is 500 units (2 staff spaces) above the baseline.
   },
   tenor: {
+    id: "tenor",
     name: "Tenor",
     symbol: "𝄡",
     baseNote: { letterIndex: 1, octave: 3 }, // D3 on the bottom line.
@@ -74,12 +86,8 @@ export const CLEFS: { treble: ClefDefinition; bass: ClefDefinition; alto: ClefDe
   },
 };
 
-export const KEY_SIGNATURE_POSITIONS: {
-  treble: { sharps: number[]; flats: number[] };
-  bass: { sharps: number[]; flats: number[] };
-  alto: { sharps: number[]; flats: number[] };
-  tenor: { sharps: number[]; flats: number[] };
-} = {
+/** Staff indices where key-signature sharps/flats are drawn, in signature order. */
+export const KEY_SIGNATURE_POSITIONS: Record<ClefName, { sharps: number[]; flats: number[] }> = {
   treble: {
     sharps: [8, 5, 9, 6, 3, 7, 4], // F, C, G, D, A, E, B
     flats: [4, 7, 3, 6, 2, 5, 1], // B, E, A, D, G, C, F

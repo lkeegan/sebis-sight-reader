@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  signatureAccidentalForLetter,
   adjustNoteForKeyChange,
   effectiveNoteName,
-  shouldEndSession,
   noteNameToMidi,
   noteNameToStaffIndex,
-  applyKeySignatureToLetter,
   STAFF_BASE_NOTE,
   notesMatchByMidi,
 } from "../src/note-utils";
@@ -117,10 +116,11 @@ describe("key signature adjustments", () => {
     expect(effectiveNoteName({ name: "H4" }, "flat")).toBe("Hb4");
   });
 
-  it("reports the altered letter when key signatures apply", () => {
-    expect(applyKeySignatureToLetter("F", "sharp")).toBe("F#");
-    expect(applyKeySignatureToLetter("H", "flat")).toBe("Hb");
-    expect(applyKeySignatureToLetter("C", "flat")).toBe("C");
+  it("reports the accidental a key signature applies to a letter", () => {
+    expect(signatureAccidentalForLetter("F", "sharp")).toBe("#");
+    expect(signatureAccidentalForLetter("H", "flat")).toBe("b");
+    expect(signatureAccidentalForLetter("C", "flat")).toBeNull();
+    expect(signatureAccidentalForLetter("C", "sharp2")).toBe("#");
   });
 
   it("matches enharmonic equivalents by MIDI", () => {
@@ -138,10 +138,5 @@ describe("key signature adjustments", () => {
   it("treats double accidentals as enharmonic equivalents", () => {
     expect(noteNameToMidi("C##4")).toBe(noteNameToMidi("D4"));
     expect(noteNameToMidi("Ebb4")).toBe(noteNameToMidi("D4"));
-  });
-
-  it("ends a session after the configured number of notes", () => {
-    expect(shouldEndSession(9, 10)).toBe(false);
-    expect(shouldEndSession(10, 10)).toBe(true);
   });
 });

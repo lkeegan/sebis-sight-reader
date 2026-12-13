@@ -1,28 +1,29 @@
+import type { ClefDefinition, ClefName, StaffLayout } from "./config";
 import {
   KEY_SIGNATURES,
   noteNameToStaffIndex,
+  parseNoteName,
   signatureAccidentalForLetter,
-  type ClefName,
+  type Accidental,
   type KeySignatureKey,
   type Note,
 } from "./note-utils";
 
 interface StaffRendererConfig {
   canvas: HTMLCanvasElement;
-  clefs: { treble: { baseNote: { letterIndex: number; octave: number }; symbol: string; symbolIndex: number; symbolOffset: number }; alto: { baseNote: { letterIndex: number; octave: number }; symbol: string; symbolIndex: number; symbolOffset: number }; tenor: { baseNote: { letterIndex: number; octave: number }; symbol: string; symbolIndex: number; symbolOffset: number } };
-  keySignaturePositions: {
-    treble: { sharps: number[]; flats: number[] };
-    bass: { sharps: number[]; flats: number[] };
-    alto: { sharps: number[]; flats: number[] };
-    tenor: { sharps: number[]; flats: number[] };
-  };
-  staffDefaults: { left: number; top: number; width: number; lineGap: number };
+  keySignaturePositions: Record<ClefName, { sharps: number[]; flats: number[] }>;
+  staffDefaults: StaffLayout;
   clefStyle: { lineExtension: number };
 }
 
+const INK = "#1c1b1f";
+const MUSIC_FONT = '72px "Noto Music", serif';
+const ACCIDENTAL_GLYPHS: Record<Accidental, string> = { "#": "♯", b: "♭", natural: "♮", "##": "𝄪", bb: "𝄫" };
+/** Sharps written as flats when the key signature uses flats. */
+const SHARP_TO_FLAT: Record<string, string> = { C: "Db", D: "Eb", F: "Gb", G: "Ab", A: "Bb" };
+
 export function createStaffRenderer({
   canvas,
-  clefs,
   keySignaturePositions,
   staffDefaults,
   clefStyle,
@@ -38,7 +39,7 @@ export function createStaffRenderer({
     return baseY - index * (staff.lineGap / 2);
   };
 
-  const getStaffIndex = (note: Note, clef: typeof clefs.treble) => {
+  const getStaffIndex = (note: Note, clef: ClefDefinition) => {
     if (typeof note.staffIndex === "number") {
       return note.staffIndex;
     }
@@ -51,7 +52,7 @@ export function createStaffRenderer({
     index: number,
     x: number,
     {
-      color = "#1c1b1f",
+      color = INK,
       offset = null,
       scale = 1,
       alpha = 1,
@@ -62,33 +63,23 @@ export function createStaffRenderer({
       alpha?: number;
     } = {},
   ) => {
-    const lowestLine = 0;
-    const highestLine = 8;
+    // Ledger lines for every line position between the staff (indices 0..8) and the note.
+    const ledgerIndices: number[] = [];
+    for (let step = -2; step >= index; step -= 2) ledgerIndices.push(step);
+    for (let step = 10; step <= index; step += 2) ledgerIndices.push(step);
+    if (ledgerIndices.length === 0) return;
     const dx = offset?.x ?? 0;
     const dy = offset?.y ?? 0;
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.strokeStyle = color;
     ctx.lineWidth = 2 * scale;
-
-    if (index < lowestLine) {
-      for (let step = -2; step >= index; step -= 2) {
-        const y = staffYForIndex(step) + dy;
-        ctx.beginPath();
-        ctx.moveTo(x + dx - 18 * scale, y);
-        ctx.lineTo(x + dx + 18 * scale, y);
-        ctx.stroke();
-      }
-    }
-
-    if (index > highestLine) {
-      for (let step = 10; step <= index; step += 2) {
-        const y = staffYForIndex(step) + dy;
-        ctx.beginPath();
-        ctx.moveTo(x + dx - 18 * scale, y);
-        ctx.lineTo(x + dx + 18 * scale, y);
-        ctx.stroke();
-      }
+    for (const step of ledgerIndices) {
+      const y = staffYForIndex(step) + dy;
+      ctx.beginPath();
+      ctx.moveTo(x + dx - 18 * scale, y);
+      ctx.lineTo(x + dx + 18 * scale, y);
+      ctx.stroke();
     }
     ctx.restore();
   };
@@ -96,7 +87,7 @@ export function createStaffRenderer({
   const drawNote = (
     note: Note,
     color: string,
-    clef: typeof clefs.treble,
+    clef: ClefDefinition,
     {
       isDetected = false,
       jitter = null,
@@ -159,18 +150,9 @@ export function createStaffRenderer({
     ctx.stroke();
 
     if (note.accidental) {
-      ctx.font = "72px \"Noto Music\", serif";
+      ctx.font = MUSIC_FONT;
       ctx.fillStyle = color;
-      const symbol =
-        note.accidental === "bb"
-          ? "𝄫"
-          : note.accidental === "b"
-            ? "♭"
-            : note.accidental === "natural"
-              ? "♮"
-              : note.accidental === "##"
-                ? "𝄪"
-                : "♯";
+      const symbol = ACCIDENTAL_GLYPHS[note.accidental];
       const xOffset = note.accidental === "bb" || note.accidental === "##" ? 40 : 34;
       const yOffset = note.accidental === "b" ? 8 : 14;
       const adjustedY = note.accidental === "natural" ? yOffset - staff.lineGap * 0.5 : yOffset;
@@ -179,47 +161,34 @@ export function createStaffRenderer({
     ctx.restore();
   };
 
-  const drawKeySignature = (clef: typeof clefs.treble, keySignature: KeySignatureKey) => {
+  const drawKeySignature = (clef: ClefDefinition, keySignature: KeySignatureKey) => {
     const signature = KEY_SIGNATURES[keySignature];
     if (!signature || signature.count === 0) return;
-    const positions =
-      clef === clefs.treble ? keySignaturePositions.treble : clef === clefs.alto ? keySignaturePositions.alto : clef === clefs.tenor ? keySignaturePositions.tenor : keySignaturePositions.bass;
-    const indices = signature.type === "sharp" ? positions.sharps : positions.flats;
-    const xBase = staff.left + 42;
-    ctx.fillStyle = "#1c1b1f";
+    const positions = keySignaturePositions[clef.id];
+    const isSharp = signature.type === "sharp";
+    const indices = isSharp ? positions.sharps : positions.flats;
+    ctx.fillStyle = INK;
+    ctx.font = MUSIC_FONT;
     for (let i = 0; i < signature.count; i += 1) {
-      const index = indices[i];
-      const x = xBase + i * 22;
-      const y = staffYForIndex(index);
-      const yOffset = signature.type === "sharp" ? 12 : 6;
-      ctx.font = "72px \"Noto Music\", serif";
-      ctx.fillText(signature.type === "sharp" ? "♯" : "♭", x, y + yOffset);
+      const x = staff.left + 42 + i * 22;
+      const y = staffYForIndex(indices[i]) + (isSharp ? 12 : 6);
+      ctx.fillText(isSharp ? "♯" : "♭", x, y);
     }
   };
 
-  const formatDetectedNoteForKey = (
-    note: Note,
-    clef: typeof clefs.treble,
-    keySignature: KeySignatureKey,
-  ) => {
+  /** Spells a detected (sharp-named) note the way it should appear in the current key. */
+  const formatDetectedNoteForKey = (note: Note, clef: ClefDefinition, keySignature: KeySignatureKey) => {
     const signature = KEY_SIGNATURES[keySignature];
-    const match = /^([A-GHB])([#b]{0,2})(-?\d+)$/.exec(note.name);
-    if (!signature || !match) return note;
-    const [, letter, accidental, octave] = match;
+    const parsed = parseNoteName(note.name);
+    if (!signature || !parsed) return note;
+    const { letter, accidental, octave } = parsed;
 
     let name = note.name;
     let staffIndex = getStaffIndex(note, clef);
     let displayAccidental = note.accidental || null;
 
     if (signature.type === "flat" && accidental === "#") {
-      const flatMap: Record<string, string> = {
-        "C#": "Db",
-        "D#": "Eb",
-        "F#": "Gb",
-        "G#": "Ab",
-        "A#": "Bb",
-      };
-      const mapped = flatMap[`${letter}#`];
+      const mapped = SHARP_TO_FLAT[letter];
       if (mapped) {
         name = `${mapped}${octave}`;
         const mappedIndex = noteNameToStaffIndex(name, clef.baseNote);
@@ -254,7 +223,7 @@ export function createStaffRenderer({
     jitter,
     targetOffset,
   }: {
-    clef: typeof clefs.treble;
+    clef: ClefDefinition;
     keySignature: KeySignatureKey;
     targetNote: Note | null;
     detectedNote: Note | null;
@@ -262,14 +231,11 @@ export function createStaffRenderer({
     jitter?: { x: number; y: number } | null;
     targetOffset?: { offset: { x: number; y: number } | null; scale: number; alpha: number } | null;
   }) => {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.save();
-    ctx.scale(1, 1);
-
     ctx.fillStyle = "#fff7e8";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    ctx.strokeStyle = "#1c1b1f";
+    ctx.strokeStyle = INK;
     ctx.lineWidth = 2;
 
     for (let i = 0; i < 5; i += 1) {
@@ -284,7 +250,7 @@ export function createStaffRenderer({
     // Noto Music's em square spans exactly one staff (4 line gaps).
     const clefFontSize = staff.lineGap * 4;
     ctx.font = `${clefFontSize}px "Noto Music", serif`;
-    ctx.fillStyle = "#1c1b1f";
+    ctx.fillStyle = INK;
     // Always use the alphabetic baseline: it is the glyph origin and is identical in every
     // engine. "middle"/"top" derive from font metrics and moved by ~1 line between browsers.
     const baselineY = staffYForIndex(clef.symbolIndex) - staff.lineGap * clef.symbolOffset;
@@ -294,7 +260,7 @@ export function createStaffRenderer({
     drawKeySignature(clef, keySignature);
 
     if (targetNote) {
-      drawNote(targetNote, isMatch ? "#2fbf71" : "#1c1b1f", clef, {
+      drawNote(targetNote, isMatch ? "#2fbf71" : INK, clef, {
         jitter: isMatch ? jitter : null,
         offset: isMatch ? targetOffset?.offset ?? null : null,
         scale: isMatch ? targetOffset?.scale ?? 1 : 1,
@@ -318,17 +284,10 @@ export function createStaffRenderer({
     canvas.width = Math.floor(width * ratio);
     canvas.height = Math.floor(desiredHeight * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const viewWidth = width;
-    const viewHeight = desiredHeight;
-    staff.width = Math.min(900, viewWidth - 180);
-    staff.left = Math.max(40, (viewWidth - staff.width) / 2);
-    const staffHeight = staff.lineGap * 4;
-    staff.top = Math.max(60, (viewHeight - staffHeight) / 2);
+    staff.width = Math.min(900, width - 180);
+    staff.left = Math.max(40, (width - staff.width) / 2);
+    staff.top = Math.max(60, (desiredHeight - staff.lineGap * 4) / 2);
   };
 
-  return {
-    draw,
-    resize,
-    getStaffIndex,
-  };
+  return { draw, resize };
 }

@@ -19,22 +19,23 @@ Music sight-reading trainer PWA. Users pick a clef, key signature, and level, th
 
 ## Architecture
 
-- **src/config.ts** — Clef definitions, key signature positions, audio config. Each clef has a `baseNote` (bottom staff line), `symbolIndex` (the staff line the clef designates: G/F/C line), and `symbolOffset` (where the glyph's alphabetic baseline sits relative to that line, in lineGap units, taken from the Noto Music outlines: 250 font units = 1 staff space).
-- **src/note-utils.ts** — Note math: staff index ↔ note name conversion, MIDI, frequency, key signature logic. Uses German notation (H = B natural, B = Bb). `ClefName` type must match clefs in config.
-- **src/staff-renderer.ts** — Canvas drawing. `StaffRendererConfig` type must list all clefs and key signature position keys explicitly.
-- **src/main.ts** — App entry point, DOM wiring, game loop. Sessions can only start once the microphone is listening (`micState`/`updateMicGate()` disable the clef buttons and show the "Enable microphone" button and a hint until then). Every new UI control needs: DOM ref, click handler, state in `setClef()`/`setKeySignature()`/`setLevel()`, and flow advancement.
-- **src/session-state.ts** — Session progress tracking.
+- **src/config.ts** — Clef definitions (`CLEFS: Record<ClefName, ClefDefinition>`), key signature positions, audio config. Each clef has an `id`, a `baseNote` (bottom staff line), `symbolIndex` (the staff line the clef designates: G/F/C line), and `symbolOffset` (where the glyph's alphabetic baseline sits relative to that line, in lineGap units, taken from the Noto Music outlines: 250 font units = 1 staff space).
+- **src/note-utils.ts** — Note math: staff index ↔ note name conversion, MIDI, frequency, key signature logic, note pools per level (`CLEF_RANGES`). Uses German notation (H = B natural, B = Bb). All note-name parsing goes through `parseNoteName()`.
+- **src/pitch.ts** — `createPitchTracker()`: pitchy pitch estimate → octave correction → median smoothing → note reported once held for `minHoldMs`.
+- **src/staff-renderer.ts** — Canvas drawing of staff, clef, key signature, target and detected notes.
+- **src/main.ts** — App entry point, DOM wiring, game loop. Sessions can only start once the microphone is listening (`setMicState()` disables the clef buttons and shows the "Enable microphone" button and a hint until then). The setup buttons are data-driven: `clefButtons` (from `CLEFS`, ids `clef-<id>`), `keyButtons` and `levelButtons` tables pair each button with its value. Notes are only scored while `currentStep === "session"`.
+- **src/session-state.ts** — Session progress (`recordCorrectNote`) and the end-of-session summary/stars (`sessionSummary`).
 - **src/clef-icon.ts** — SVG staff + clef for the clef picker buttons, generated from the same `CLEFS` geometry as the canvas (SVG text is placed by its alphabetic baseline, so it is metric-independent).
 - **src/app-update.ts** — Keeps installed PWAs current: registers `sw.js?v=<build id>` (`__BUILD_ID__`, defined in vite.config.js), and on start/resume compares the running bundle with the live `index.html`, reloading when they differ (deferred until back on the clef screen if a session is running). **public/sw.js** serves pages network-first and hashed assets cache-first.
 
 ## Tests
 
-Tests live in `tests/` and use Vitest. All tests are pure unit tests against `src/note-utils.ts` and `src/session-state.ts` — no DOM or canvas mocking needed.
+Tests live in `tests/` and use Vitest. All tests are pure unit tests — no DOM or canvas mocking needed.
 
-- **pitch.test.ts** — Pitch detection: generates sine/harmonic samples and verifies note detection
+- **pitch.test.ts** — The real pitch pipeline (`createPitchTracker` + pitchy) on generated tones: note names, hold time, silence/reset; staff index mapping
 - **key-signature.test.ts** — Key signature logic: note adjustment across key changes, MIDI matching, effective note names
 - **levels.test.ts** — Note pool generation: verifies correct ranges and accidentals per clef/level
-- **session-state.test.ts** — Session flow: input locking, session ending
+- **session-state.test.ts** — Session flow (input locking, session ending) and star rating/summary
 
 ### UI tests (Playwright)
 
@@ -49,16 +50,14 @@ To add unit tests: create or extend a file in `tests/`, import from `src/`, use 
 
 ## Adding a New Clef
 
-1. **config.ts**: Add to `CLEFS` object and its type, add to `KEY_SIGNATURE_POSITIONS` and its type
-2. **note-utils.ts**: Add to `ClefName` union, add case in `getBaseRangeForClef()`
-3. **staff-renderer.ts**: Add to `StaffRendererConfig` clefs and keySignaturePositions types, update `drawKeySignature()` clef lookup chain
-4. **index.html**: Add button in `.clef-toggle`
-5. **style.css**: Update `.clef-toggle` grid column count
-6. **main.ts**: Add DOM ref, click handler, update `buildNotePool()` clef name detection, update `setClef()` pressed states
+1. **config.ts**: Add to the `ClefName` union, `CLEFS` (with `id`, `baseNote`, `symbolIndex`, `symbolOffset`) and `KEY_SIGNATURE_POSITIONS` — the `Record<ClefName, …>` types make the compiler list anything missing
+2. **note-utils.ts**: Add its level 1–2 note range to `CLEF_RANGES`
+3. **index.html**: Add `<button id="clef-<id>" class="clef-btn clef-with-staff">` in `.clef-toggle` (main.ts fills in the SVG icon and click handler)
+4. **style.css**: Update `.clef-toggle` grid column count
 
 ## Adding a New Key Signature
 
-The `KeySignatureKey` type and `KEY_SIGNATURES` map in note-utils.ts already define up to 5 sharps/flats. To expose one in the UI: add a button in `.signature-buttons`, a DOM ref, click handler, and pressed state in `setKeySignature()` — all in main.ts.
+The `KeySignatureKey` type and `KEY_SIGNATURES` map in note-utils.ts already define up to 5 sharps/flats. To expose one in the UI: add a button in `.signature-buttons` (index.html) and an entry in the `keyButtons` table in main.ts.
 
 ## Key Conventions
 
