@@ -1,4 +1,4 @@
-const CACHE_NAME = "sebis-sight-reader-v2";
+const CACHE_NAME = "sebis-sight-reader-v3";
 const BASE_URL = new URL("./", self.registration.scope).pathname;
 const OFFLINE_URLS = [`${BASE_URL}`, `${BASE_URL}index.html`, `${BASE_URL}manifest.webmanifest`];
 
@@ -25,8 +25,13 @@ const putInCache = (request, response) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  const url = new URL(event.request.url);
+  // The app's update check: always ask the network, never cache.
+  if (url.searchParams.has("update-check")) return;
   // Pages: network first so new deploys (new hashed asset URLs) are picked up; cache when offline.
-  if (event.request.mode === "navigate") {
+  const isPage =
+    event.request.mode === "navigate" || url.pathname === BASE_URL || url.pathname === `${BASE_URL}index.html`;
+  if (isPage) {
     event.respondWith(
       fetch(event.request)
         .then((response) => {

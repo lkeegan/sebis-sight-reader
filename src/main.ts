@@ -16,6 +16,7 @@ import { AUDIO_CONFIG, CLEF_STYLE, CLEFS, KEY_SIGNATURE_POSITIONS, STAFF_DEFAULT
 import { createStaffRenderer } from "./staff-renderer";
 import { recordCorrectNote } from "./session-state";
 import type { KeySignatureKey, Note } from "./note-utils";
+import { setupAppUpdates } from "./app-update";
 
 const dom = {
   canvas: document.getElementById("staff") as HTMLCanvasElement,
@@ -127,6 +128,9 @@ interface NoteStat {
 let noteStats: NoteStat[] = [];
 let currentNoteStart = 0;
 let currentNoteErrors = 0;
+type FlowStep = "clef" | "key" | "level" | "session";
+let currentStep: FlowStep = "clef";
+let appUpdates: ReturnType<typeof setupAppUpdates> | null = null;
 const isStandalonePwa =
   window.matchMedia?.("(display-mode: standalone)")?.matches ||
   (window.navigator as Navigator & { standalone?: boolean }).standalone;
@@ -373,7 +377,12 @@ function getFlyAwayOffset() {
   return { offset, scale, alpha };
 }
 
-function setFlow(step: "clef" | "key" | "level" | "session") {
+function setFlow(step: FlowStep) {
+  currentStep = step;
+  if (step === "clef") {
+    // Back at the start: a good moment to apply an update found during the session.
+    appUpdates?.notifyIdle();
+  }
   dom.stepClef?.classList.toggle("active", step === "clef");
   dom.stepKey?.classList.toggle("active", step === "key");
   dom.stepLevel?.classList.toggle("active", step === "level");
@@ -724,15 +733,12 @@ if (document.fonts) {
   });
 }
 
-if ("serviceWorker" in navigator) {
+if (import.meta.env.PROD) {
   window.addEventListener("load", () => {
-    const base = import.meta.env.BASE_URL;
-    navigator.serviceWorker.register(`${base}sw.js`);
-    let refreshing = false;
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (refreshing) return;
-      refreshing = true;
-      window.location.reload();
+    appUpdates = setupAppUpdates({
+      base: import.meta.env.BASE_URL,
+      buildId: __BUILD_ID__,
+      isBusy: () => currentStep === "session",
     });
   });
 }
