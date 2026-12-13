@@ -90,20 +90,34 @@ export function getRangeForLevel(clefName: ClefName, baseNote: BaseNote, level: 
   return level >= 3 ? { minIndex: base.minIndex - 7, maxIndex: base.maxIndex + 7 } : base;
 }
 
-export function buildNotePoolForLevel(clefName: ClefName, baseNote: BaseNote, level: number): Note[] {
+/**
+ * The notes a session picks from. Level 1: naturals; level 2: plus sharps and flats; level 3:
+ * an octave more range each way; level 4: plus double sharps/flats. Accidentals are written as
+ * they would be in the given key: where the key signature already alters a letter, the
+ * accidental it implies is never written again, and the natural sign takes its place.
+ */
+export function buildNotePoolForLevel(
+  clefName: ClefName,
+  baseNote: BaseNote,
+  level: number,
+  keySignature: KeySignatureKey = "natural",
+): Note[] {
+  const accidentals: Accidental[] = level >= 4 ? ["#", "b", "##", "bb"] : level >= 2 ? ["#", "b"] : [];
   const pool: Note[] = [];
   const { minIndex, maxIndex } = getRangeForLevel(clefName, baseNote, level);
   for (let index = minIndex; index <= maxIndex; index += 1) {
     const baseName = staffIndexToNoteName(index, baseNote);
     pool.push({ name: baseName, staffIndex: index });
-    if (level < 2) continue;
     const { letter, octave } = parseNoteName(baseName)!;
-    const flatLetter = letter === "H" ? "B" : letter;
-    pool.push({ name: `${letter}#${octave}`, staffIndex: index, accidental: "#" });
-    pool.push({ name: `${flatLetter}b${octave}`, staffIndex: index, accidental: "b" });
-    if (level < 4) continue;
-    pool.push({ name: `${letter}##${octave}`, staffIndex: index, accidental: "##" });
-    pool.push({ name: `${flatLetter}bb${octave}`, staffIndex: index, accidental: "bb" });
+    const signatureAcc = signatureAccidentalForLetter(letter, keySignature);
+    for (const accidental of accidentals) {
+      if (accidental === signatureAcc) {
+        pool.push({ name: baseName, staffIndex: index, accidental: "natural" });
+      } else {
+        const written = accidental.startsWith("b") && letter === "H" ? "B" : letter;
+        pool.push({ name: `${written}${accidental}${octave}`, staffIndex: index, accidental });
+      }
+    }
   }
   return pool;
 }
@@ -137,6 +151,34 @@ export function signatureAccidentalForLetter(letter: string, signatureKey: KeySi
   const order: readonly string[] = signature.type === "sharp" ? SHARP_ORDER : FLAT_ORDER;
   if (!order.slice(0, signature.count).includes(letter)) return null;
   return signature.type === "sharp" ? "#" : "b";
+}
+
+/** Sharps that are written as flats in flat keys: the letter of the flat a sharp becomes. */
+const SHARP_TO_FLAT_LETTER: Record<string, string> = { C: "D", D: "E", F: "G", G: "A", A: "H" };
+
+/**
+ * How a detected note (named with sharps, e.g. "A#4") is written in the given key: the natural
+ * note name giving its staff position, plus the accidental to draw. Black keys are spelled as
+ * flats in flat keys, and accidentals the key signature already implies are left out.
+ */
+export function spellNoteForKey(note: Note, keySignature: KeySignatureKey) {
+  const parsed = parseNoteName(note.name);
+  if (!parsed) return null;
+  let letter = parsed.letter === "B" ? "H" : parsed.letter;
+  let accidental = parsed.accidental;
+  const flatLetter = SHARP_TO_FLAT_LETTER[letter];
+  if (accidental === "#" && KEY_SIGNATURES[keySignature].type === "flat" && flatLetter) {
+    letter = flatLetter;
+    accidental = "b";
+  }
+  const signatureAcc = signatureAccidentalForLetter(letter, keySignature);
+  let written: Accidental | null = null;
+  if (!accidental) {
+    written = signatureAcc ? "natural" : null;
+  } else if (accidental !== signatureAcc) {
+    written = accidental as Accidental;
+  }
+  return { name: `${letter}${parsed.octave}`, accidental: written };
 }
 
 /** The pitch actually meant by a written note, taking the key signature into account. */

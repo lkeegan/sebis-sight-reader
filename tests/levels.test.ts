@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   buildNotePoolForLevel,
+  effectiveNoteName,
+  noteNameToMidi,
   getRangeForLevel,
   noteNameToStaffIndex,
   staffIndexToNoteName,
@@ -150,5 +152,38 @@ describe("level note pools", () => {
     const maxName = staffIndexToNoteName(range.maxIndex, tenorBase);
     expect(names.has(minName)).toBe(true);
     expect(names.has(maxName)).toBe(true);
+  });
+});
+
+describe("note pools in a key", () => {
+  const treble = { letterIndex: 2, octave: 4 };
+
+  it("writes a natural sign instead of the accidental the key signature already implies", () => {
+    const pool = buildNotePoolForLevel("treble", treble, 2, "sharp");
+    const fs = pool.filter((n) => n.staffIndex === 1); // F4 position
+    expect(fs.map((n) => [n.name, n.accidental ?? null])).toEqual([
+      ["F4", null],
+      ["F4", "natural"],
+      ["Fb4", "b"],
+    ]);
+    expect(pool.some((n) => n.accidental === "#" && n.name.startsWith("F"))).toBe(false);
+  });
+
+  it("does the same for flats, including H (B flat)", () => {
+    const pool = buildNotePoolForLevel("treble", treble, 4, "flat");
+    const hs = pool.filter((n) => n.staffIndex === 4); // H4 position
+    expect(hs.map((n) => [n.name, n.accidental ?? null])).toEqual([
+      ["H4", null],
+      ["H#4", "#"],
+      ["H4", "natural"],
+      ["H##4", "##"],
+      ["Bbb4", "bb"],
+    ]);
+  });
+
+  it("natural signs cancel the key signature, other accidentals replace it", () => {
+    const pool = buildNotePoolForLevel("treble", treble, 2, "sharp");
+    const pitches = pool.filter((n) => n.staffIndex === 1).map((n) => noteNameToMidi(effectiveNoteName(n, "sharp")!));
+    expect(pitches).toEqual([66, 65, 64]); // F#4, F4, Fb4 (= E4)
   });
 });

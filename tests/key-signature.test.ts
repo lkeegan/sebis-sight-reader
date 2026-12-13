@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  spellNoteForKey,
   signatureAccidentalForLetter,
   adjustNoteForKeyChange,
   effectiveNoteName,
@@ -138,5 +139,31 @@ describe("key signature adjustments", () => {
   it("treats double accidentals as enharmonic equivalents", () => {
     expect(noteNameToMidi("C##4")).toBe(noteNameToMidi("D4"));
     expect(noteNameToMidi("Ebb4")).toBe(noteNameToMidi("D4"));
+  });
+});
+
+describe("spelling detected notes for the key", () => {
+  const spell = (name: string, key: Parameters<typeof spellNoteForKey>[1]) => spellNoteForKey({ name }, key);
+
+  it("keeps sharps in sharp and natural keys", () => {
+    expect(spell("C#4", "natural")).toEqual({ name: "C4", accidental: "#" });
+    expect(spell("A#4", "sharp")).toEqual({ name: "A4", accidental: "#" });
+  });
+
+  it("spells black keys as flats in flat keys", () => {
+    expect(spell("D#4", "flat3")).toEqual({ name: "E4", accidental: null }); // Eb is in the key
+    expect(spell("C#5", "flat")).toEqual({ name: "D5", accidental: "b" });
+    expect(spell("A#3", "flat2")).toEqual({ name: "H3", accidental: null }); // Bb is in the key
+  });
+
+  it("leaves out accidentals the key signature already implies", () => {
+    expect(spell("F#4", "sharp")).toEqual({ name: "F4", accidental: null });
+    expect(spell("A#4", "flat")).toEqual({ name: "H4", accidental: null });
+  });
+
+  it("writes a natural sign when the key signature would alter the note", () => {
+    expect(spell("F4", "sharp")).toEqual({ name: "F4", accidental: "natural" });
+    expect(spell("H4", "flat")).toEqual({ name: "H4", accidental: "natural" });
+    expect(spell("E4", "flat")).toEqual({ name: "E4", accidental: null });
   });
 });

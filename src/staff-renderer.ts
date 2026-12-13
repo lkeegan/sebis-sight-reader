@@ -2,8 +2,7 @@ import type { ClefDefinition, ClefName, StaffLayout } from "./config";
 import {
   KEY_SIGNATURES,
   noteNameToStaffIndex,
-  parseNoteName,
-  signatureAccidentalForLetter,
+  spellNoteForKey,
   type Accidental,
   type KeySignatureKey,
   type Note,
@@ -17,10 +16,29 @@ interface StaffRendererConfig {
 }
 
 const INK = "#1c1b1f";
-const MUSIC_FONT = '72px "Noto Music", serif';
-const ACCIDENTAL_GLYPHS: Record<Accidental, string> = { "#": "♯", b: "♭", natural: "♮", "##": "𝄪", bb: "𝄫" };
-/** Sharps written as flats when the key signature uses flats. */
-const SHARP_TO_FLAT: Record<string, string> = { C: "Db", D: "Eb", F: "Gb", G: "Ab", A: "Bb" };
+/** Staff index of the middle line. */
+const MIDDLE_LINE = 4;
+/** Noto Music units per em: the em is one staff height (4 spaces), so 250 units = 1 space. */
+const UNITS_PER_EM = 1000;
+/**
+ * Accidental glyphs, with measurements from their Noto Music outlines (font units):
+ * `centre` is the height above the baseline that belongs on the note's line or space (the
+ * middle of a sharp/natural/double sharp, the middle of a flat's bowl), `right` the glyph's
+ * right edge.
+ */
+const ACCIDENTALS: Record<Accidental, { glyph: string; centre: number; right: number }> = {
+  "#": { glyph: "♯", centre: 134, right: 275 },
+  b: { glyph: "♭", centre: 104, right: 249 },
+  natural: { glyph: "♮", centre: 134, right: 226 },
+  "##": { glyph: "𝄪", centre: 131, right: 310 },
+  bb: { glyph: "𝄫", centre: 104, right: 417 },
+};
+/** Half the width of a ledger line, in px. */
+const LEDGER_HALF_WIDTH = 18;
+/** Distance from the note's centre to an accidental's right edge, in px: clear of the note head, or of the ledger line when there is one. */
+const ACCIDENTAL_TO_NOTE = 16;
+const ACCIDENTAL_TO_LEDGER_NOTE = LEDGER_HALF_WIDTH + 3;
+const hasLedgerLine = (index: number) => index <= -2 || index >= 10;
 
 export function createStaffRenderer({
   canvas,
@@ -33,6 +51,17 @@ export function createStaffRenderer({
     throw new Error("Canvas 2D context unavailable");
   }
   const staff = { ...staffDefaults };
+
+  const musicFontSize = () => staff.lineGap * 4;
+  const setMusicFont = () => {
+    ctx.font = `${musicFontSize()}px "Noto Music", serif`;
+    ctx.textBaseline = "alphabetic";
+  };
+  /** Draws an accidental with its reference point (see ACCIDENTALS) at (x, y), left-aligned. */
+  const drawAccidental = (accidental: Accidental, x: number, y: number) => {
+    const { glyph, centre } = ACCIDENTALS[accidental];
+    ctx.fillText(glyph, x, y + (centre * musicFontSize()) / UNITS_PER_EM);
+  };
 
   const staffYForIndex = (index: number) => {
     const baseY = staff.top + staff.lineGap * 4;
@@ -77,8 +106,8 @@ export function createStaffRenderer({
     for (const step of ledgerIndices) {
       const y = staffYForIndex(step) + dy;
       ctx.beginPath();
-      ctx.moveTo(x + dx - 18 * scale, y);
-      ctx.lineTo(x + dx + 18 * scale, y);
+      ctx.moveTo(x + dx - LEDGER_HALF_WIDTH * scale, y);
+      ctx.lineTo(x + dx + LEDGER_HALF_WIDTH * scale, y);
       ctx.stroke();
     }
     ctx.restore();
@@ -113,7 +142,10 @@ export function createStaffRenderer({
       staffYForIndex(index) +
       (jitter ? jitter.y : 0) +
       (offset ? offset.y : 0);
-    const stemDown = index >= 4;
+    const stemDown = index >= MIDDLE_LINE;
+    // Stems are an octave (3.5 spaces) long, but always reach the middle line.
+    const stemEnd = stemDown ? Math.min(index - 7, MIDDLE_LINE) : Math.max(index + 7, MIDDLE_LINE);
+    const stemLength = (Math.abs(index - stemEnd) * staff.lineGap) / 2;
 
     drawLedgerLines(index, x, {
       color,
@@ -142,21 +174,19 @@ export function createStaffRenderer({
     ctx.beginPath();
     if (stemDown) {
       ctx.moveTo(-10, 2);
-      ctx.lineTo(-10, 42);
+      ctx.lineTo(-10, stemLength);
     } else {
       ctx.moveTo(10, -2);
-      ctx.lineTo(10, -42);
+      ctx.lineTo(10, -stemLength);
     }
     ctx.stroke();
 
     if (note.accidental) {
-      ctx.font = MUSIC_FONT;
+      setMusicFont();
       ctx.fillStyle = color;
-      const symbol = ACCIDENTAL_GLYPHS[note.accidental];
-      const xOffset = note.accidental === "bb" || note.accidental === "##" ? 40 : 34;
-      const yOffset = note.accidental === "b" ? 8 : 14;
-      const adjustedY = note.accidental === "natural" ? yOffset - staff.lineGap * 0.5 : yOffset;
-      ctx.fillText(symbol, -xOffset, adjustedY);
+      const right = (ACCIDENTALS[note.accidental].right * musicFontSize()) / UNITS_PER_EM;
+      const gap = hasLedgerLine(index) ? ACCIDENTAL_TO_LEDGER_NOTE : ACCIDENTAL_TO_NOTE;
+      drawAccidental(note.accidental, -gap - right, 0);
     }
     ctx.restore();
   };
@@ -168,49 +198,20 @@ export function createStaffRenderer({
     const isSharp = signature.type === "sharp";
     const indices = isSharp ? positions.sharps : positions.flats;
     ctx.fillStyle = INK;
-    ctx.font = MUSIC_FONT;
+    setMusicFont();
     for (let i = 0; i < signature.count; i += 1) {
-      const x = staff.left + 42 + i * 22;
-      const y = staffYForIndex(indices[i]) + (isSharp ? 12 : 6);
-      ctx.fillText(isSharp ? "♯" : "♭", x, y);
+      drawAccidental(isSharp ? "#" : "b", staff.left + 42 + i * 22, staffYForIndex(indices[i]));
     }
   };
 
-  /** Spells a detected (sharp-named) note the way it should appear in the current key. */
-  const formatDetectedNoteForKey = (note: Note, clef: ClefDefinition, keySignature: KeySignatureKey) => {
-    const signature = KEY_SIGNATURES[keySignature];
-    const parsed = parseNoteName(note.name);
-    if (!signature || !parsed) return note;
-    const { letter, accidental, octave } = parsed;
-
-    let name = note.name;
-    let staffIndex = getStaffIndex(note, clef);
-    let displayAccidental = note.accidental || null;
-
-    if (signature.type === "flat" && accidental === "#") {
-      const mapped = SHARP_TO_FLAT[letter];
-      if (mapped) {
-        name = `${mapped}${octave}`;
-        const mappedIndex = noteNameToStaffIndex(name, clef.baseNote);
-        if (typeof mappedIndex === "number") {
-          staffIndex = mappedIndex;
-        }
-        displayAccidental = "b";
-      }
-    }
-
-    if (!displayAccidental) {
-      const signatureAcc = signatureAccidentalForLetter(letter, keySignature);
-      if (signatureAcc) {
-        displayAccidental = "natural";
-      }
-    }
-
+  /** A detected note as it is written in the current key (see spellNoteForKey). */
+  const formatDetectedNoteForKey = (note: Note, clef: ClefDefinition, keySignature: KeySignatureKey): Note => {
+    const spelled = spellNoteForKey(note, keySignature);
+    if (!spelled) return note;
     return {
       ...note,
-      name,
-      staffIndex,
-      accidental: displayAccidental,
+      staffIndex: noteNameToStaffIndex(spelled.name, clef.baseNote),
+      accidental: spelled.accidental,
     };
   };
 
@@ -248,13 +249,11 @@ export function createStaffRenderer({
 
     const clefX = staff.left - clefStyle.lineExtension + 12;
     // Noto Music's em square spans exactly one staff (4 line gaps).
-    const clefFontSize = staff.lineGap * 4;
-    ctx.font = `${clefFontSize}px "Noto Music", serif`;
-    ctx.fillStyle = INK;
     // Always use the alphabetic baseline: it is the glyph origin and is identical in every
     // engine. "middle"/"top" derive from font metrics and moved by ~1 line between browsers.
+    setMusicFont();
+    ctx.fillStyle = INK;
     const baselineY = staffYForIndex(clef.symbolIndex) - staff.lineGap * clef.symbolOffset;
-    ctx.textBaseline = "alphabetic";
     ctx.fillText(clef.symbol, clefX, baselineY);
 
     drawKeySignature(clef, keySignature);

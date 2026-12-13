@@ -33,8 +33,9 @@ Music sight-reading trainer PWA. Users pick a clef, key signature, and level, th
 Tests live in `tests/` and use Vitest. All tests are pure unit tests — no DOM or canvas mocking needed.
 
 - **pitch.test.ts** — The real pitch pipeline (`createPitchTracker` + pitchy) on generated tones: note names, hold time, silence/reset; staff index mapping
-- **key-signature.test.ts** — Key signature logic: note adjustment across key changes, MIDI matching, effective note names
-- **levels.test.ts** — Note pool generation: verifies correct ranges and accidentals per clef/level
+- **key-signature.test.ts** — Key signature logic: note adjustment across key changes, MIDI matching, effective note names, spelling detected notes for the key (`spellNoteForKey`)
+- **levels.test.ts** — Note pool generation: verifies correct ranges and accidentals per clef/level (and natural signs where the key signature already alters a letter)
+- **clef-config.test.ts** — Clef geometry and key-signature placements (letters and octaves, as conventionally engraved)
 - **session-state.test.ts** — Session flow (input locking, session ending) and star rating/summary
 
 ### UI tests (Playwright)

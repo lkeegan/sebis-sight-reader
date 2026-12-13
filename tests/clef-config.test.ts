@@ -88,3 +88,21 @@ describe("getBaseRangeForClef", () => {
     expect(staffIndexToNoteName(range.maxIndex, CLEFS.tenor.baseNote)).toBe("G4");
   });
 });
+
+describe("key signatures are placed as engraved by convention", () => {
+  // Standard placements (with octaves): the zig-zag stays on the staff, and in the tenor clef
+  // the sharps start low, on the second line.
+  const expected = {
+    treble: { sharps: "F5 C5 G5 D5 A4 E5 H4", flats: "H4 E5 A4 D5 G4 C5 F4" },
+    bass: { sharps: "F3 C3 G3 D3 A2 E3 H2", flats: "H2 E3 A2 D3 G2 C3 F2" },
+    alto: { sharps: "F4 C4 G4 D4 A3 E4 H3", flats: "H3 E4 A3 D4 G3 C4 F3" },
+    tenor: { sharps: "F3 C4 G3 D4 A3 E4 H3", flats: "H3 E4 A3 D4 G3 C4 F3" },
+  };
+  for (const clef of Object.values(CLEFS)) {
+    it(`${clef.id}`, () => {
+      const names = (indices: number[]) => indices.map((i) => staffIndexToNoteName(i, clef.baseNote)).join(" ");
+      expect(names(KEY_SIGNATURE_POSITIONS[clef.id].sharps)).toBe(expected[clef.id].sharps);
+      expect(names(KEY_SIGNATURE_POSITIONS[clef.id].flats)).toBe(expected[clef.id].flats);
+    });
+  }
+});

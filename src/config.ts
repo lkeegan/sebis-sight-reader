@@ -101,7 +101,8 @@ export const KEY_SIGNATURE_POSITIONS: Record<ClefName, { sharps: number[]; flats
     flats: [3, 6, 2, 5, 1, 4, 0], // B, E, A, D, G, C, F
   },
   tenor: {
-    sharps: [9, 6, 3, 7, 4, 8, 5], // F, C, G, D, A, E, B
+    // Tenor clef sharps start low (F on the 2nd line, not the space above the staff).
+    sharps: [2, 6, 3, 7, 4, 8, 5], // F, C, G, D, A, E, B
     flats: [5, 8, 4, 7, 3, 6, 2], // B, E, A, D, G, C, F
   },
 };

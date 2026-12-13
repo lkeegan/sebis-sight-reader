@@ -312,7 +312,7 @@ function beginSession(level: number) {
   notesCompleted = 0;
   noteStats = [];
   inputLocked = false;
-  notePool = buildNotePoolForLevel(currentClef.id, currentClef.baseNote, currentLevel);
+  notePool = buildNotePoolForLevel(currentClef.id, currentClef.baseNote, currentLevel, keySignature);
   updateProgress();
   pickRandomNote();
 }
