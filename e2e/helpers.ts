@@ -6,10 +6,10 @@ export type ClefId = "treble" | "bass" | "alto" | "tenor";
 /**
  * Makes the app deterministic for UI tests:
  * - Math.random is replaced by a seeded PRNG so the target note is always the same.
- * - getUserMedia rejects by default (no audio loop, "enable microphone" state), or with
- *   mic = "silent" returns a silent stream so the app runs as if the microphone were allowed.
+ * - getUserMedia returns a silent stream by default, so the app runs as if the microphone were
+ *   allowed; with mic = "denied" it rejects (start locked, "enable microphone" state).
  */
-export async function prepareDeterministicApp(page: Page, seed = 1234, mic: "denied" | "silent" = "denied") {
+export async function prepareDeterministicApp(page: Page, seed = 1234, mic: "denied" | "silent" = "silent") {
   await page.addInitScript(({ initialSeed, micMode }: { initialSeed: number; micMode: string }) => {
     let state = initialSeed >>> 0;
     Math.random = () => {
@@ -20,20 +20,38 @@ export async function prepareDeterministicApp(page: Page, seed = 1234, mic: "den
       t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
-    const mediaDevices = navigator.mediaDevices ?? ({} as MediaDevices);
-    if (!navigator.mediaDevices) Object.defineProperty(navigator, "mediaDevices", { value: mediaDevices });
-    mediaDevices.getUserMedia =
-      micMode === "silent"
-        ? // A working but silent microphone: the app starts listening, as on a real device.
-          async () => new AudioContext().createMediaStreamDestination().stream
-        : () => Promise.reject(new DOMException("blocked in tests", "NotAllowedError"));
+    // Patch the prototype: WebKit can drop properties set on the navigator.mediaDevices
+    // object itself once its JS wrapper is garbage-collected.
+    let allowed = micMode === "silent";
+    const fakeGetUserMedia = async () => {
+      // A working but silent microphone: the app starts listening, as on a real device.
+      if (allowed) return new AudioContext().createMediaStreamDestination().stream;
+      throw new DOMException("blocked in tests", "NotAllowedError");
+    };
+    if (typeof MediaDevices !== "undefined") {
+      MediaDevices.prototype.getUserMedia = fakeGetUserMedia;
+    } else {
+      Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: fakeGetUserMedia } });
+    }
+    (window as Window & { __allowMicrophone?: () => void }).__allowMicrophone = () => {
+      allowed = true;
+    };
   }, { initialSeed: seed, micMode: mic });
 }
 
-export async function openApp(page: Page, { mic = "denied" }: { mic?: "denied" | "silent" } = {}) {
+/** Simulates the user granting microphone access (e.g. in the permission prompt or Settings). */
+export async function allowMicrophone(page: Page) {
+  await page.evaluate(() => (window as Window & { __allowMicrophone?: () => void }).__allowMicrophone?.());
+}
+
+export async function openApp(page: Page, { mic = "silent" }: { mic?: "denied" | "silent" } = {}) {
   await prepareDeterministicApp(page, 1234, mic);
   await page.goto("./");
   await page.evaluate(() => document.fonts.load('72px "Noto Music"', "𝄞𝄢𝄡♯♭"));
+  if (mic === "silent") {
+    // Sessions can only start once the microphone is listening.
+    await expect(page.locator("#clef-treble")).toBeEnabled();
+  }
 }
 
 /** Clicks through clef → key signature → level and waits for the staff to be drawn. */

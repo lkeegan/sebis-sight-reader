@@ -118,9 +118,7 @@ test.describe("everything fits on screen", () => {
   });
 
   test("session screen while listening: staff fills the height, progress bar stays small", async ({ page }, testInfo) => {
-    await openApp(page, { mic: "silent" });
     await startSession(page, "treble");
-    await expect(page.locator("#status")).toHaveText(/Listening/);
     await waitForCanvasSettled(page);
     await attachScreenshot(page, testInfo, "session-listening");
     await expectFullyVisible([page.locator("#staff"), page.locator("#play-note"), page.locator("#restart-flow"), page.locator(".progress-track")]);
@@ -129,15 +127,6 @@ test.describe("everything fits on screen", () => {
     const stage = (await page.locator(".stage").boundingBox())!;
     expect(bar.height, "progress bar height").toBeLessThan(110);
     expect(stage.height, "staff panel height").toBeGreaterThan(viewportHeight * 0.7);
-  });
-
-  test("session screen with microphone prompt", async ({ page }) => {
-    await startSession(page, "bass");
-    // getUserMedia is rejected in tests, so the "enable microphone" button must be reachable.
-    const mic = page.locator("#mic-fallback");
-    if (await mic.isVisible()) {
-      await expectFullyVisible([mic]);
-    }
   });
 
   test("well done screen", async ({ page }, testInfo) => {

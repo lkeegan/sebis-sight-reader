@@ -92,6 +92,15 @@ let targetNote: Note | null = null;
 let detectedNote: Note | null = null;
 let detectedFrequency: number | null = null;
 let listening = false;
+/** Sessions can only start once the microphone is listening: without it the app can't hear notes. */
+type MicState = "off" | "requesting" | "on" | "denied";
+let micState: MicState = "off";
+const MIC_HINTS: Record<MicState, string> = {
+  off: "Enable the microphone to start",
+  requesting: "Waiting for microphone permission…",
+  on: "Listening…",
+  denied: "No microphone access. Please allow it for this app, then tap the button again.",
+};
 let pendingNote: Note | null = null;
 let pendingSince = 0;
 let celebrationUntil = 0;
@@ -323,6 +332,17 @@ function endSession() {
   }
 }
 
+function beginSession(level: number) {
+  setLevel(level);
+  if (micState !== "on") {
+    // Can't hear the notes without the microphone: back to the start, which explains why.
+    setFlow("clef");
+    return;
+  }
+  setFlow("session");
+  startSession();
+}
+
 function startSession() {
   notesCompleted = 0;
   correctCount = 0;
@@ -392,8 +412,7 @@ function setFlow(step: FlowStep) {
   dom.app?.classList.toggle("in-session", inSession);
   setHidden(dom.stage, !inSession);
   setHidden(dom.sessionBar, !inSession);
-  setHidden(dom.status, !inSession);
-  setHidden(dom.micFallback, !inSession || listening);
+  updateMicGate();
   setHidden(dom.controls, inSession);
   dom.controls?.classList.toggle("clef-only", step !== "session");
   setHidden(dom.header, inSession && listening);
@@ -402,13 +421,30 @@ function setFlow(step: FlowStep) {
   }
 }
 
+/** Enables the start flow only when the microphone is on, and shows why it is locked otherwise. */
+function updateMicGate() {
+  const ready = micState === "on";
+  for (const button of [dom.clefTreble, dom.clefBass, dom.clefAlto, dom.clefTenor]) {
+    if (button) button.disabled = !ready;
+  }
+  const inSession = currentStep === "session";
+  setHidden(dom.micFallback, inSession || micState === "on" || micState === "requesting");
+  setHidden(dom.status, !inSession && ready);
+  if (dom.status && !inSession && !ready) dom.status.textContent = MIC_HINTS[micState];
+}
+
+function setMicState(next: MicState) {
+  micState = next;
+  updateMicGate();
+}
+
 async function startListening() {
   if (listening) {
     return;
   }
 
   try {
-    dom.micFallback?.classList.add("hidden");
+    setMicState("requesting");
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     const AudioCtor =
       window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -425,15 +461,12 @@ async function startListening() {
     detector = PitchDetector.forFloat32Array(analyser.fftSize);
     listening = true;
     if (dom.status) {
-      dom.status.textContent = "Listening…";
+      dom.status.textContent = MIC_HINTS.on;
     }
-    dom.micFallback?.classList.add("hidden");
+    setMicState("on");
     tick();
   } catch (error) {
-    if (dom.status) {
-      dom.status.textContent = "Tap to enable microphone";
-    }
-    dom.micFallback?.classList.remove("hidden");
+    setMicState("denied");
   }
 }
 
@@ -680,26 +713,10 @@ dom.sigNatural?.addEventListener("click", () => {
   setKeySignature("natural");
   setFlow("level");
 });
-dom.level1?.addEventListener("click", () => {
-  setLevel(1);
-  setFlow("session");
-  startSession();
-});
-dom.level2?.addEventListener("click", () => {
-  setLevel(2);
-  setFlow("session");
-  startSession();
-});
-dom.level3?.addEventListener("click", () => {
-  setLevel(3);
-  setFlow("session");
-  startSession();
-});
-dom.level4?.addEventListener("click", () => {
-  setLevel(4);
-  setFlow("session");
-  startSession();
-});
+dom.level1?.addEventListener("click", () => beginSession(1));
+dom.level2?.addEventListener("click", () => beginSession(2));
+dom.level3?.addEventListener("click", () => beginSession(3));
+dom.level4?.addEventListener("click", () => beginSession(4));
 dom.restart?.addEventListener("click", () => {
   setFlow("clef");
 });
@@ -730,10 +747,8 @@ setKeySignature("natural");
 setLevel(1);
 setFlow("clef");
 if (isStandalonePwa) {
-  if (dom.status) {
-    dom.status.textContent = "Tap to enable microphone";
-  }
-  dom.micFallback?.classList.remove("hidden");
+  // Home-screen apps ask for the microphone on the first tap.
+  setMicState("off");
 } else {
   startListening();
 }

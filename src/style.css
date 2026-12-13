@@ -310,6 +310,13 @@ button {
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
 button:focus-visible {
   outline: 3px solid rgba(243, 107, 75, 0.4);
   outline-offset: 2px;
@@ -335,6 +342,13 @@ button.ghost {
   font-size: 0.95rem;
   color: var(--muted);
   grid-column: 1 / -1;
+  text-align: center;
+}
+
+/* Hint on the start screen while the microphone is not enabled yet. */
+.controls.clef-only .status {
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  font-weight: 600;
 }
 
 /* Session view: the staff takes all spare height (the staff is centred in it); the
